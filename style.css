@@ -1,0 +1,666 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --ink: #171717;
+  --muted: #777;
+  --line: #e5e5e5;
+  --paper: #f7f7f5;
+  --accent: #d52b25;
+  --accent-dark: #a91f1b;
+  --white: #fff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Noto Sans JP", system-ui, sans-serif;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* ヘッダー */
+
+.site-header {
+  height: 70px;
+  background: #171717;
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  padding: 0 clamp(18px, 5vw, 72px);
+  box-shadow: 0 2px 12px #0002;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: 0;
+  color: #fff;
+  padding: 0;
+  text-align: left;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--accent);
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: -1px;
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+/* メイン */
+
+.main-content {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 58px clamp(18px, 5vw, 56px) 100px;
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: .2em;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+.home-title {
+  font-size: clamp(34px, 6vw, 62px);
+  line-height: 1.25;
+  letter-spacing: -.055em;
+  margin: 0;
+}
+
+.home-title span {
+  color: var(--accent);
+}
+
+.intro {
+  color: var(--muted);
+  margin: 20px 0 34px;
+}
+
+/* 大会一覧 */
+
+.competition-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.competition-button {
+  min-height: 104px;
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  font-size: clamp(18px, 2.6vw, 25px);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  transition: .18s;
+}
+
+.competition-button:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.arrow {
+  color: var(--accent);
+  font-size: 24px;
+}
+
+/* 大会ページ */
+
+.competition-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.competition-heading h1 {
+  font-size: clamp(30px, 5vw, 48px);
+  letter-spacing: -.05em;
+  margin: 0;
+}
+
+.primary-button,
+.secondary-button,
+.sub-button {
+  border: 0;
+  padding: 12px 20px;
+  font-weight: 800;
+}
+
+.primary-button {
+  background: var(--accent);
+  color: white;
+}
+
+.primary-button:hover {
+  background: var(--accent-dark);
+}
+
+.secondary-button {
+  background: #eee;
+  color: #333;
+}
+
+.sub-button {
+  background: #f1f1f1;
+  color: #333;
+  padding: 9px 14px;
+  font-size: 13px;
+}
+
+/* 年度一覧 */
+
+.year-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.year-card {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.year-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+}
+
+.year-toggle {
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: clamp(19px, 3vw, 25px);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  padding: 0;
+  flex: 1;
+}
+
+.year-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.small-button {
+  border: 1px solid var(--line);
+  background: white;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.small-button.danger {
+  color: #b42318;
+}
+
+.year-details {
+  border-top: 1px solid var(--line);
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) 1fr;
+  gap: 26px;
+}
+
+.logo-display {
+  min-height: 150px;
+  border: 1px solid var(--line);
+  background: #fafafa;
+  display: grid;
+  place-items: center;
+  color: #aaa;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  overflow: hidden;
+}
+
+.logo-display img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.detail-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px 0;
+}
+
+.detail-line {
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.detail-line strong {
+  font-weight: 800;
+}
+
+.detail-bottom {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.judge-summary {
+  font-size: 13px;
+  color: #555;
+}
+
+.close-year {
+  border: 0;
+  background: #eee;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.empty-state {
+  padding: 34px 20px;
+  text-align: center;
+  color: var(--muted);
+  background: #fff;
+  border: 1px dashed #ccc;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ダイアログ */
+
+.dialog {
+  border: 0;
+  padding: 0;
+  width: min(680px, calc(100% - 24px));
+  max-height: 90vh;
+  box-shadow: 0 18px 70px #0004;
+}
+
+.dialog::backdrop {
+  background: #0008;
+}
+
+.dialog form {
+  padding: 26px;
+  overflow: auto;
+  max-height: 90vh;
+}
+
+.dialog-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+}
+
+.dialog-heading h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -.04em;
+}
+
+.icon-button {
+  border: 0;
+  background: #eee;
+  width: 34px;
+  height: 34px;
+  font-size: 24px;
+  line-height: 1;
+}
+
+/* 入力欄 */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 15px;
+  min-width: 0;
+}
+
+.field > span,
+.section-label {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.field b {
+  color: var(--accent);
+}
+
+.field input,
+.field select,
+.dynamic-row input,
+.judge-item input,
+.score-row input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d8d8d8;
+  background: #fff;
+  padding: 11px 12px;
+  border-radius: 0;
+  outline: none;
+}
+
+.field input:focus,
+.field select:focus,
+.dynamic-row input:focus,
+.judge-item input:focus,
+.score-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #d52b2518;
+}
+
+.field-block {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 10px;
+  margin-bottom: 20px;
+}
+
+.section-label {
+  margin-bottom: 12px;
+}
+
+/* ロゴ */
+
+.logo-upload-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.logo-preview {
+  width: 140px;
+  height: 90px;
+  border: 1px solid var(--line);
+  background: #fafafa;
+  display: grid;
+  place-items: center;
+  color: #aaa;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.upload-controls {
+  font-size: 13px;
+}
+
+.upload-controls input {
+  max-width: 100%;
+}
+
+.text-button {
+  display: block;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 8px 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 5px 0 0;
+  line-height: 1.6;
+}
+
+/* 司会 */
+
+.dynamic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dynamic-row {
+  display: flex;
+  gap: 8px;
+}
+
+.dynamic-row input {
+  flex: 1;
+}
+
+.remove-row {
+  border: 0;
+  background: #f1f1f1;
+  padding: 0 12px;
+  color: #777;
+  font-size: 18px;
+}
+
+/* 審査員席 */
+
+.judges-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.judge-item {
+  border: 1px solid var(--line);
+  padding: 10px;
+  background: #fafafa;
+}
+
+.judge-item label {
+  display: block;
+  font-size: 11px;
+  color: #777;
+  margin-bottom: 6px;
+  font-weight: 800;
+}
+
+/* コンビの点数 */
+
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.check-line input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.scores-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.score-row {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  align-items: center;
+  gap: 12px;
+}
+
+.score-row label {
+  font-size: 13px;
+}
+
+.score-total {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.score-total strong {
+  font-size: 19px;
+  color: var(--accent);
+}
+
+/* 保存・通知 */
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 24px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translate(-50%, 20px);
+  background: #222;
+  color: #fff;
+  padding: 11px 18px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: .2s;
+  z-index: 50;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* スマートフォン */
+
+@media (max-width: 650px) {
+  .main-content {
+    padding-top: 38px;
+  }
+
+  .competition-list {
+    grid-template-columns: 1fr;
+  }
+
+  .competition-button {
+    min-height: 82px;
+  }
+
+  .competition-heading {
+    align-items: center;
+  }
+
+  .competition-heading h1 {
+    font-size: 30px;
+  }
+
+  .year-bar {
+    padding: 15px;
+    flex-wrap: wrap;
+  }
+
+  .year-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .year-details {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .logo-display {
+    max-width: 220px;
+    min-height: 130px;
+  }
+
+  .detail-bottom {
+    grid-column: auto;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .judges-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialog form {
+    padding: 20px;
+  }
+
+  .brand-name {
+    font-size: 11px;
+  }
+}
