@@ -1,0 +1,203 @@
+
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171717">
+  <title>OWARAI AWARD ARCHIVE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <button class="brand" id="homeButton" type="button">
+      <span class="brand-mark">OAA</span>
+      <span class="brand-name">OWARAI AWARD ARCHIVE</span>
+    </button>
+  </header>
+
+  <main id="app" class="main-content">
+    <section id="homeView">
+      <div class="eyebrow">COMPETITION DATABASE</div>
+      <h1 class="home-title">お笑い賞レース<br><span>データベース</span></h1>
+      <p class="intro">大会を選択してください。</p>
+      <div id="competitionList" class="competition-list"></div>
+    </section>
+
+    <section id="competitionView" class="hidden">
+      <div class="competition-heading">
+        <div>
+          <div class="eyebrow">COMPETITION ARCHIVE</div>
+          <h1 id="competitionTitle"></h1>
+        </div>
+        <button id="addYearButton" class="primary-button" type="button">＋ 追加</button>
+      </div>
+      <div id="yearList" class="year-list"></div>
+      <div id="emptyYears" class="empty-state hidden">
+        まだ大会データがありません。右上の「＋ 追加」から登録できます。
+      </div>
+    </section>
+  </main>
+
+  <!-- 大会年度の追加・編集 -->
+  <dialog id="yearDialog" class="dialog">
+    <form id="yearForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <div class="eyebrow">YEAR DATA</div>
+          <h2 id="yearDialogTitle">大会データを追加</h2>
+        </div>
+        <button class="icon-button" type="button" data-close="yearDialog">×</button>
+      </div>
+
+      <input id="editingYearId" type="hidden">
+
+      <div class="form-grid">
+        <label class="field">
+          <span>開催年 <b>*</b></span>
+          <input id="yearInput" type="number" min="1900" max="2200" placeholder="2026" required>
+        </label>
+
+        <label class="field">
+          <span>放送局</span>
+          <input id="stationInput" type="text" placeholder="例：ABCテレビ">
+        </label>
+
+        <label class="field">
+          <span>放送日</span>
+          <input id="dateInput" type="date">
+        </label>
+
+        <label class="field">
+          <span>放送時刻</span>
+          <input id="timeInput" type="time">
+        </label>
+
+        <label class="field">
+          <span>視聴率（関東・％）</span>
+          <input id="ratingKantoInput" type="number" min="0" max="100" step="0.1">
+        </label>
+
+        <label class="field">
+          <span>視聴率（関西・％）</span>
+          <input id="ratingKansaiInput" type="number" min="0" max="100" step="0.1">
+        </label>
+
+        <label class="field">
+          <span>総エントリー数</span>
+          <input id="entryCountInput" type="number" min="0" step="1">
+        </label>
+
+        <label class="field">
+          <span>審査員の人数</span>
+          <input id="judgeCountInput" type="number" min="0" max="30" step="1" value="0">
+        </label>
+      </div>
+
+      <div class="field-block">
+        <div class="section-label">大会ロゴ写真</div>
+        <div class="logo-upload-row">
+          <div id="logoPreview" class="logo-preview">NO IMAGE</div>
+          <div class="upload-controls">
+            <input id="logoInput" type="file" accept="image/*">
+            <button id="removeLogoButton" class="text-button" type="button">
+              画像を取り除く
+            </button>
+            <p class="hint">画像はこのブラウザ内に保存されます。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-block">
+        <div class="section-label">司会</div>
+        <div id="hostsList" class="dynamic-list"></div>
+        <button id="addHostButton" class="sub-button" type="button">
+          ＋ 司会を追加
+        </button>
+      </div>
+
+      <div class="field-block">
+        <div class="section-label">審査員席・審査員</div>
+        <p class="hint">
+          人数を入力すると、その人数分の審査員欄が用意されます。
+          上から下、左から右の順で登録します。
+        </p>
+        <div id="judgesList" class="judges-grid"></div>
+      </div>
+
+      <div class="dialog-actions">
+        <button class="secondary-button" type="button" data-close="yearDialog">キャンセル</button>
+        <button class="primary-button" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- コンビデータの追加・編集 -->
+  <dialog id="performanceDialog" class="dialog">
+    <form id="performanceForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <div class="eyebrow">CONTESTANT DATA</div>
+          <h2 id="performanceDialogTitle">コンビデータを追加</h2>
+        </div>
+        <button class="icon-button" type="button" data-close="performanceDialog">×</button>
+      </div>
+
+      <input id="performanceYearId" type="hidden">
+      <input id="editingPerformanceId" type="hidden">
+
+      <label class="field">
+        <span>ステージ <b>*</b></span>
+        <select id="stageInput" required>
+          <option value="1st Round">1st Round</option>
+          <option value="最終決戦">最終決戦</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>コンビ名 <b>*</b></span>
+        <input id="teamNameInput" type="text" required placeholder="コンビ名">
+      </label>
+
+      <label class="check-line">
+        <input id="repechageInput" type="checkbox">
+        <span>敗者復活組</span>
+      </label>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>出番順（1st Round）</span>
+          <input id="orderInput" type="number" min="1" step="1">
+        </label>
+
+        <label class="field">
+          <span>結成年</span>
+          <input id="formationYearInput" type="number" min="1900" max="2200" step="1">
+        </label>
+      </div>
+
+      <div class="field-block">
+        <div class="section-label">各審査員の点数（0〜100点）</div>
+        <div id="performanceScores" class="scores-list"></div>
+        <div class="score-total">
+          合計点数 <strong id="scoreTotal">0点</strong>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>披露ネタ</span>
+        <input id="routineInput" type="text" placeholder="ネタのタイトル・内容">
+      </label>
+
+      <div class="dialog-actions">
+        <button class="secondary-button" type="button" data-close="performanceDialog">キャンセル</button>
+        <button class="primary-button" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
