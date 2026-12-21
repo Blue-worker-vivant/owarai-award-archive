@@ -68,10 +68,15 @@
           <input id="dateInput" type="date">
         </label>
 
-        <label class="field">
-          <span>放送時刻</span>
-          <input id="timeInput" type="time">
-        </label>
+<label class="field">
+  <span>放送開始時刻</span>
+  <input id="startTimeInput" type="time">
+</label>
+
+<label class="field">
+  <span>放送終了時刻</span>
+  <input id="endTimeInput" type="time">
+</label>
 
         <label class="field">
           <span>視聴率（関東・％）</span>
@@ -87,6 +92,16 @@
           <span>総エントリー数</span>
           <input id="entryCountInput" type="number" min="0" step="1">
         </label>
+
+<label class="field">
+  <span>決勝進出組数</span>
+  <input id="finalistCountInput" type="number" min="1" max="100" step="1">
+</label>
+
+<label class="field">
+  <span>最終決戦進出人数</span>
+  <input id="finalCountInput" type="number" min="1" max="100" step="1">
+</label>
 
         <label class="field">
           <span>審査員の人数</span>
@@ -164,17 +179,24 @@
         <span>敗者復活組</span>
       </label>
 
-      <div class="form-grid">
-        <label class="field">
-          <span>出番順（1st Round）</span>
-          <input id="orderInput" type="number" min="1" step="1">
-        </label>
+<div class="form-grid">
 
-        <label class="field">
-          <span>結成年</span>
-          <input id="formationYearInput" type="number" min="1900" max="2200" step="1">
-        </label>
-      </div>
+  <label class="field" id="orderField">
+    <span id="orderLabel">出番順（1st Round）</span>
+    <input id="orderInput" type="number" min="1" step="1">
+  </label>
+
+  <label class="field">
+    <span>結成年</span>
+    <input id="formationYearInput" type="number" min="1900" max="2200" step="1">
+  </label>
+
+  <label class="field hidden" id="votesField">
+    <span>票数</span>
+    <input id="votesInput" type="number" min="0" step="1">
+  </label>
+
+</div>
 
       <div class="field-block">
         <div class="section-label">各審査員の点数（0〜100点）</div>
