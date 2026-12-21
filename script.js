@@ -842,7 +842,6 @@ async function handlePerformanceSubmit(event) {
   event.preventDefault();
 
   const yearId = $("performanceYearId").value;
-
   const year = currentYearRecords.find(r => r.id === yearId);
 
   if (!year) return;
@@ -900,13 +899,57 @@ async function handlePerformanceSubmit(event) {
 
   const votes = $("votesInput").value;
 
-  if (
-    stage === "最終決戦" &&
-    (votes === "" || !Number.isInteger(Number(votes)) || Number(votes) < 0)
-  ) {
-    showToast("最終決戦の票数を正しく入力してください");
-    return;
+  let votedJudges = [];
+
+  if (stage === "最終決戦") {
+    if (
+      votes === "" ||
+      !Number.isInteger(Number(votes)) ||
+      Number(votes) < 0
+    ) {
+      showToast("最終決戦の票数を正しく入力してください");
+      return;
+    }
+
+    votedJudges = [
+      ...$("finalVotesByJudge").querySelectorAll(
+        'input[type="checkbox"]:checked'
+      )
+    ].map(input => input.value);
+
+    if (votedJudges.length !== Number(votes)) {
+      showToast("チェックした審査員数と票数を一致させてください");
+      return;
+    }
+
+    const otherFinalRecords = allRecords.filter(p =>
+      p.stage === "最終決戦" && p.id !== editingId
+    );
+
+    const alreadyVoted = new Set(
+      otherFinalRecords.flatMap(p => p.votedJudges || [])
+    );
+
+    if (votedJudges.some(name => alreadyVoted.has(name))) {
+      showToast("同じ審査員を複数のコンビに割り当てることはできません");
+      return;
+    }
   }
+
+  const totalScore = Object.values(scores).reduce(
+    (sum, n) => sum + Number(n),
+    0
+  );
+
+  const judgeCount = (year.judges || []).filter(Boolean).length;
+
+  const averageScore = judgeCount
+    ? Number((totalScore / judgeCount).toFixed(10))
+    : null;
+
+  const formation = formationYear === ""
+    ? ""
+    : Number(formationYear);
 
   const record = {
     id: editingId || uid(),
@@ -915,20 +958,38 @@ async function handlePerformanceSubmit(event) {
     teamName,
     repechage: $("repechageInput").checked,
     order,
-    formationYear: formationYear === "" ? "" : Number(formationYear),
 
-    yearsSinceFormation: formationYear === ""
+    formationYear: formation,
+
+    yearsSinceFormation: formation === ""
       ? null
-      : Number(year.year) - Number(formationYear),
+      : Number(year.year) - formation,
 
     scores,
 
-    totalScore: Object.values(scores).reduce(
-      (sum, n) => sum + Number(n),
-      0
-    ),
+    totalScore: stage === "1st Round" ? totalScore : 0,
+
+    judgeCount: stage === "1st Round" ? judgeCount : 0,
+
+    averageScore,
+
+    averageScoreX5: averageScore === null
+      ? null
+      : Number((averageScore * 5).toFixed(10)),
+
+    averageScoreX7: averageScore === null
+      ? null
+      : Number((averageScore * 7).toFixed(10)),
+
+    averageScoreX9: averageScore === null
+      ? null
+      : Number((averageScore * 9).toFixed(10)),
 
     votes: stage === "最終決戦" ? Number(votes) : null,
+
+    votedJudges,
+
+    catchphrase: $("catchphraseInput").value.trim(),
 
     routine: $("routineInput").value.trim()
   };
@@ -978,7 +1039,11 @@ function getTournamentIndex(year) {
   return year;
 }
 
-async function getAdvancementHistoryLabel(teamName, currentYear) {
+async function getAdvancementHistoryLabel(
+  teamName,
+  currentYear,
+  stage = "1st Round"
+) {
   const years = await getYearsForCompetition(currentCompetition);
 
   const appearances = [];
@@ -989,7 +1054,7 @@ async function getAdvancementHistoryLabel(teamName, currentYear) {
     const performances = await getPerformances(yearRecord.id);
 
     const appeared = performances.some(p =>
-      p.stage === "1st Round" &&
+      p.stage === stage &&
       p.teamName.trim() === teamName.trim()
     );
 
@@ -1005,10 +1070,20 @@ async function getAdvancementHistoryLabel(teamName, currentYear) {
   }
 
   const previousYear = appearances[0];
+
   const currentIndex = getTournamentIndex(Number(currentYear));
   const previousIndex = getTournamentIndex(previousYear);
 
   const gap = currentIndex - previousIndex;
+
+  const isM1 = currentCompetition === "M-1グランプリ";
+
+  const acrossOldNew =
+    isM1 &&
+    (
+      (previousYear <= 2010 && currentYear >= 2015) ||
+      (previousYear >= 2015 && currentYear <= 2010)
+    );
 
   if (gap === 1) {
     let consecutive = 1;
@@ -1030,22 +1105,8 @@ async function getAdvancementHistoryLabel(teamName, currentYear) {
 
     const editions = consecutive + 1;
 
-    const isAcrossOldNew =
-      currentCompetition === "M-1グランプリ" &&
-      (
-        (previousYear <= 2010 && currentYear >= 2015) ||
-        (previousYear >= 2015 && currentYear <= 2010)
-      );
-
-    return `${editions}${isAcrossOldNew ? "大会" : "年"}連続${appearances.length + 1}回目`;
+    return `${editions}${isM1 ? "大会" : "年"}連続${appearances.length + 1}回目`;
   }
-
-  const acrossOldNew =
-    currentCompetition === "M-1グランプリ" &&
-    (
-      (previousYear <= 2010 && currentYear >= 2015) ||
-      (previousYear >= 2015 && currentYear <= 2010)
-    );
 
   return acrossOldNew
     ? `${gap}大会ぶり${appearances.length + 1}回目`
@@ -1344,6 +1405,29 @@ async function renderPerformanceManager(card, records) {
     updateStageFields
   );
 
+  // 最終決戦の投票数変更
+  $("votesInput").addEventListener("input", () => {
+    updateStageFields();
+  });
+
+  // 投票する審査員の人数を制限
+  $("finalVotesByJudge").addEventListener("change", event => {
+    const checkbox = event.target;
+
+    if (!checkbox.matches('input[type="checkbox"]')) return;
+
+    const checked = $("finalVotesByJudge").querySelectorAll(
+      'input[type="checkbox"]:checked'
+    ).length;
+
+    const required = Number($("votesInput").value) || 0;
+
+    if (checked > required) {
+      checkbox.checked = false;
+      showToast("入力した票数を超えて選択できません");
+    }
+  });
+  
   // 司会追加
 
   $("addHostButton").addEventListener("click", () => {
