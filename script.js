@@ -398,14 +398,6 @@ ${detailLine("最終決戦進出人数", record.finalCount ? `${record.finalCoun
 
 <div class="performance-manager"></div>
 
-          <button
-            class="primary-button"
-            type="button"
-            data-action="add-performance"
-          >
-            ＋ コンビデータを追加
-          </button>
-
         </div>
 
       </div>
@@ -589,6 +581,21 @@ $("finalCountInput").value = record.finalCount ?? "";
 
     const year = Number($("yearInput").value);
 
+    const finalistCount = Number($("finalistCountInput").value);
+    const finalCount = Number($("finalCountInput").value);
+
+    if (
+      !Number.isInteger(finalistCount) ||
+      !Number.isInteger(finalCount) ||
+      finalistCount < 1 ||
+      finalCount < 1 ||
+      finalistCount > 100 ||
+      finalCount > finalistCount
+    ) {
+      showToast("決勝進出組数と最終決戦進出人数を正しく入力してください");
+      return;
+    }
+
 if (!Number.isInteger(year) || !isValidCompetitionYear(year)) {
   showToast(
     currentCompetition === "M-1グランプリ"
@@ -620,10 +627,11 @@ endTime: $("endTimeInput").value,
 
       judges: collectJudges(),
 
-      logoData: currentLogoData
+      logoData: currentLogoData,
 
-finalistCount: Number($("finalistCountInput").value) || 0,
-finalCount: Number($("finalCountInput").value) || 0,
+      finalistCount: Number($("finalistCountInput").value) || 0,
+
+      finalCount: Number($("finalCountInput").value) || 0,
 
 const finalistCount = Number($("finalistCountInput").value);
 const finalCount = Number($("finalCountInput").value);
@@ -708,6 +716,8 @@ updateStageFields();
 
     $("formationYearInput").value =
       performance.formationYear ?? "";
+
+    $("votesInput").value = performance.votes ?? "";
 
     $("routineInput").value = performance.routine || "";
 
@@ -1275,26 +1285,6 @@ async function renderPerformanceManager(card, records) {
 
   });
 
-  // コンビ追加時の一覧管理
-
-  $("yearList").addEventListener("click", async event => {
-
-    const button = event.target.closest(
-      '[data-action="add-performance"]'
-    );
-
-    if (!button) return;
-
-    const card = button.closest(".year-card");
-
-    const yearId = card.dataset.yearId;
-
-    const records = await getPerformances(yearId);
-
-    renderPerformanceManager(card, records);
-
-  });
-
   // フォーム送信
 
   $("yearForm").addEventListener(
@@ -1305,6 +1295,12 @@ async function renderPerformanceManager(card, records) {
   $("performanceForm").addEventListener(
     "submit",
     handlePerformanceSubmit
+  );
+
+  // ステージ変更時に入力欄を切り替える
+  $("stageInput").addEventListener(
+    "change",
+    updateStageFields
   );
 
   // 司会追加
