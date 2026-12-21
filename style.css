@@ -798,3 +798,259 @@ button {
   }
 
 }
+
+/* =====================================
+   コンビごとの詳細情報
+===================================== */
+
+.performance-details {
+  margin-top: 36px;
+  width: 100%;
+}
+
+.performance-stage-title {
+  font-size: 25px;
+  font-weight: 900;
+  margin: 36px 0 22px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--line);
+}
+
+.final-stage-title {
+  margin-top: 55px;
+}
+
+.team-detail {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+
+.team-detail-heading h3 {
+  font-size: 19px;
+  font-weight: 900;
+  margin: 0;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.team-detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.team-detail-info strong {
+  font-weight: 800;
+}
+
+/* =====================================
+   審査員ごとの点数
+===================================== */
+
+.score-seats {
+  display: grid;
+  grid-template-columns: repeat(
+    var(--judge-count),
+    minmax(0, 1fr)
+  );
+  border: 1px solid var(--line);
+  margin-top: 17px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.score-seat {
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  text-align: center;
+}
+
+.score-seat:last-child {
+  border-right: 0;
+}
+
+.score-seat-name {
+  min-height: 65px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  background: #f1f1ef;
+}
+
+.score-seat-value {
+  padding: 13px 3px;
+  font-size: 17px;
+  font-weight: 900;
+  border-top: 1px solid var(--line);
+}
+
+.score-seat-value.score-gold {
+  background: #fff0c2;
+  color: #9b6900;
+}
+
+.score-seat-value.score-silver {
+  background: #eceef1;
+  color: #59616b;
+}
+
+/* =====================================
+   最終決戦の投票先
+===================================== */
+
+.final-vote-section {
+  margin-top: 35px;
+}
+
+.final-vote-section h3 {
+  font-size: 19px;
+  font-weight: 900;
+  margin-bottom: 15px;
+}
+
+.final-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    var(--judge-count),
+    minmax(0, 1fr)
+  );
+  border: 1px solid var(--line);
+  background: #fff;
+  overflow-x: auto;
+}
+
+.final-vote-column {
+  min-width: 65px;
+  border-right: 1px solid var(--line);
+  text-align: center;
+}
+
+.final-vote-column:last-child {
+  border-right: 0;
+}
+
+.final-vote-judge {
+  min-height: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 3px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #f1f1ef;
+  overflow-wrap: anywhere;
+}
+
+.final-vote-team {
+  min-height: 130px;
+  padding: 15px 5px;
+  border-top: 1px solid var(--line);
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  margin: 0 auto;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+/* =====================================
+   順位表の並び替えボタン
+===================================== */
+
+.sort-button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 5px;
+  white-space: nowrap;
+}
+
+.sort-button:hover {
+  color: var(--accent);
+}
+
+.sort-button[data-sort-state="1"]::after {
+  content: " ↑";
+}
+
+.sort-button[data-sort-state="2"]::after {
+  content: " ↓";
+}
+
+/* =====================================
+   最終決戦の投票入力
+===================================== */
+
+.final-vote-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.final-vote-row input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* =====================================
+   スマートフォン対応
+===================================== */
+
+@media (max-width: 650px) {
+
+  .team-detail-heading h3 {
+    font-size: 16px;
+  }
+
+  .performance-stage-title {
+    font-size: 22px;
+  }
+
+  .score-seats {
+    overflow-x: auto;
+    grid-template-columns: repeat(
+      var(--judge-count),
+      minmax(75px, 1fr)
+    );
+  }
+
+  .score-seat-name {
+    font-size: 11px;
+  }
+
+  .score-seat-value {
+    font-size: 15px;
+  }
+
+  .final-vote-grid {
+    overflow-x: auto;
+    grid-template-columns: repeat(
+      var(--judge-count),
+      minmax(65px, 1fr)
+    );
+  }
+
+}
