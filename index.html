@@ -207,8 +207,29 @@
       </div>
 
       <label class="field">
+        <span>キャッチコピー</span>
+        <input
+          id="catchphraseInput"
+          type="text"
+          placeholder="大会で使用されたキャッチコピー"
+        >
+      </label>
+
+      <div class="field-block hidden" id="finalVotesByJudgeField">
+        <div class="section-label">投票した審査員</div>
+        <p class="hint">
+          入力した票数と同じ人数だけチェックを入れてください。
+        </p>
+        <div id="finalVotesByJudge" class="scores-list"></div>
+      </div>
+
+      <label class="field">
         <span>披露ネタ</span>
-        <input id="routineInput" type="text" placeholder="ネタのタイトル・内容">
+        <input
+          id="routineInput"
+          type="text"
+          placeholder="ネタのタイトル・内容"
+        >
       </label>
 
       <div class="dialog-actions">
