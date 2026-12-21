@@ -265,15 +265,20 @@
     `).join("");
   }
 
-  function formatDateTime(record) {
-    const date = record.date
-      ? record.date.replaceAll("-", "/")
-      : "";
+function formatDateTime(record) {
+  const date = record.date
+    ? record.date.replaceAll("-", "/")
+    : "";
 
-    return [date, record.time || ""]
-      .filter(Boolean)
-      .join(" ");
-  }
+  const start = record.startTime || record.time || "";
+  const end = record.endTime || "";
+
+  const time = start && end
+    ? `${start}〜${end}`
+    : start || end;
+
+  return [date, time].filter(Boolean).join(" ");
+}
 
   function detailLine(label, value) {
     return `
@@ -355,12 +360,36 @@
 
         </div>
 
-        <div class="detail-bottom">
+<div class="detail-bottom">
 
-          <span class="judge-summary">
-            審査員：
-            ${(record.judges || []).filter(j => j && j.trim()).length}名登録
-          </span>
+  <button
+    class="primary-button"
+    type="button"
+    data-action="add-performance"
+  >
+    ＋ コンビデータを追加
+  </button>
+
+</div>
+
+<div class="judge-seats-display">
+  ${(record.judges || []).map((name, i) => {
+    const match = (name || "").match(/^(.+?)[（(](.+?)[）)]$/);
+
+    return `
+      <div class="judge-seat">
+        ${
+          match
+            ? `<strong>${esc(match[1])}</strong>
+               <small>（${esc(match[2])}）</small>`
+            : `<strong>${esc(name || "")}</strong>`
+        }
+      </div>
+    `;
+  }).join("")}
+</div>
+
+<div class="performance-manager"></div>
 
           <button
             class="primary-button"
@@ -376,6 +405,10 @@
     `;
 
     content.classList.remove("hidden");
+
+const performances = await getPerformances(record.id);
+await renderPerformanceManager(card, performances);
+
   }
 
   // 司会入力欄
@@ -483,6 +516,17 @@
       : "NO IMAGE";
   }
 
+function isValidCompetitionYear(year) {
+  if (currentCompetition !== "M-1グランプリ") {
+    return true;
+  }
+
+  return (
+    (year >= 2001 && year <= 2010) ||
+    year >= 2015
+  );
+}
+
   function openAddYear() {
     resetYearForm();
     openDialog("yearDialog");
@@ -500,11 +544,15 @@
     $("yearInput").value = record.year;
     $("stationInput").value = record.station || "";
 
-    $("dateInput").value = record.date || "";
-    $("timeInput").value = record.time || "";
+$("dateInput").value = record.date || "";
+$("startTimeInput").value = record.startTime || record.time || "";
+$("endTimeInput").value = record.endTime || "";
 
     $("ratingKantoInput").value = record.ratingKanto ?? "";
     $("ratingKansaiInput").value = record.ratingKansai ?? "";
+
+$("finalistCountInput").value = record.finalistCount ?? "";
+$("finalCountInput").value = record.finalCount ?? "";
 
     $("entryCountInput").value = record.entryCount ?? "";
 
@@ -534,6 +582,15 @@
 
     const year = Number($("yearInput").value);
 
+if (!Number.isInteger(year) || !isValidCompetitionYear(year)) {
+  showToast(
+    currentCompetition === "M-1グランプリ"
+      ? "M-1の開催年は2001～2010年、または2015年以降です"
+      : "正しい開催年を入力してください"
+  );
+  return;
+}
+
     const record = {
       id: $("editingYearId").value || uid(),
 
@@ -543,8 +600,9 @@
 
       station: $("stationInput").value.trim(),
 
-      date: $("dateInput").value,
-      time: $("timeInput").value,
+date: $("dateInput").value,
+startTime: $("startTimeInput").value,
+endTime: $("endTimeInput").value,
 
       ratingKanto: $("ratingKantoInput").value,
       ratingKansai: $("ratingKansaiInput").value,
@@ -556,6 +614,10 @@
       judges: collectJudges(),
 
       logoData: currentLogoData
+
+finalistCount: Number($("finalistCountInput").value) || 0,
+finalCount: Number($("finalCountInput").value) || 0,
+
     };
 
     try {
@@ -599,7 +661,7 @@
       year.judges || [],
       {}
     );
-
+updateStageFields();
     openDialog("performanceDialog");
   }
 
@@ -635,9 +697,23 @@
       year?.judges || [],
       performance.scores || {}
     );
-
+updateStageFields();
     openDialog("performanceDialog");
   }
+
+function updateStageFields() {
+  const isFinal = $("stageInput").value === "最終決戦";
+
+  $("votesField").classList.toggle("hidden", !isFinal);
+
+  $("orderLabel").textContent = isFinal
+    ? "出番順（最終決戦）"
+    : "出番順（1st Round）";
+
+  $("orderInput").required = true;
+
+  $("votesInput").required = isFinal;
+}
 
   // 審査員別の点数入力
 
@@ -693,213 +769,427 @@
 
   // コンビデータ保存
 
-  async function handlePerformanceSubmit(event) {
-    event.preventDefault();
+async function handlePerformanceSubmit(event) {
+  event.preventDefault();
 
-    const yearId = $("performanceYearId").value;
+  const yearId = $("performanceYearId").value;
 
-    const year = currentYearRecords.find(
-      r => r.id === yearId
+  const year = currentYearRecords.find(r => r.id === yearId);
+
+  if (!year) return;
+
+  const editingId = $("editingPerformanceId").value;
+  const stage = $("stageInput").value;
+
+  const allRecords = await getPerformances(yearId);
+
+  const sameStageRecords = allRecords.filter(p =>
+    p.stage === stage && p.id !== editingId
+  );
+
+  const limit = stage === "1st Round"
+    ? Number(year.finalistCount)
+    : Number(year.finalCount);
+
+  if (!limit || sameStageRecords.length >= limit) {
+    showToast(
+      stage === "1st Round"
+        ? "決勝進出組数の上限に達しています"
+        : "最終決戦進出人数の上限に達しています"
     );
-
-    const scores = {};
-
-    let invalid = false;
-
-    $("performanceScores")
-      .querySelectorAll("input")
-      .forEach(input => {
-
-        if (input.value === "") return;
-
-        const n = Number(input.value);
-
-        if (
-          !Number.isInteger(n) ||
-          n < 0 ||
-          n > 100
-        ) {
-          invalid = true;
-        }
-
-        scores[input.dataset.judgeName] = n;
-      });
-
-    if (invalid) {
-      showToast("点数は0〜100の整数で入力してください");
-      return;
-    }
-
-    const formationYear = $("formationYearInput").value;
-
-    const record = {
-      id: $("editingPerformanceId").value || uid(),
-
-      yearId,
-
-      stage: $("stageInput").value,
-
-      teamName: $("teamNameInput").value.trim(),
-
-      repechage: $("repechageInput").checked,
-
-      order: $("orderInput").value,
-
-      formationYear: formationYear === ""
-        ? ""
-        : Number(formationYear),
-
-      yearsSinceFormation: formationYear === ""
-        ? null
-        : Number(year.year) - Number(formationYear),
-
-      scores,
-
-      totalScore: Object.values(scores).reduce(
-        (sum, n) => sum + Number(n),
-        0
-      ),
-
-      routine: $("routineInput").value.trim()
-    };
-
-    if (
-      record.formationYear &&
-      record.yearsSinceFormation < 0
-    ) {
-      showToast("結成年は開催年より後にできません");
-      return;
-    }
-
-    await savePerformance(record);
-
-    closeDialog("performanceDialog");
-
-    const card = [
-      ...document.querySelectorAll(".year-card")
-    ].find(el => el.dataset.yearId === yearId);
-
-    if (card) {
-      const updated = await getPerformances(yearId);
-
-      renderPerformanceManager(card, updated);
-    }
-
-    showToast("コンビデータを保存しました");
+    return;
   }
+
+  const scores = {};
+  let invalid = false;
+
+  $("performanceScores").querySelectorAll("input").forEach(input => {
+    if (input.value === "") return;
+
+    const n = Number(input.value);
+
+    if (!Number.isInteger(n) || n < 0 || n > 100) {
+      invalid = true;
+    }
+
+    scores[input.dataset.judgeName] = n;
+  });
+
+  if (invalid) {
+    showToast("点数は0〜100の整数で入力してください");
+    return;
+  }
+
+  const formationYear = $("formationYearInput").value;
+  const teamName = $("teamNameInput").value.trim();
+  const order = Number($("orderInput").value);
+
+  if (!teamName || !Number.isInteger(order) || order < 1) {
+    showToast("コンビ名と出番順を正しく入力してください");
+    return;
+  }
+
+  const votes = $("votesInput").value;
+
+  if (
+    stage === "最終決戦" &&
+    (votes === "" || !Number.isInteger(Number(votes)) || Number(votes) < 0)
+  ) {
+    showToast("最終決戦の票数を正しく入力してください");
+    return;
+  }
+
+  const record = {
+    id: editingId || uid(),
+    yearId,
+    stage,
+    teamName,
+    repechage: $("repechageInput").checked,
+    order,
+    formationYear: formationYear === "" ? "" : Number(formationYear),
+
+    yearsSinceFormation: formationYear === ""
+      ? null
+      : Number(year.year) - Number(formationYear),
+
+    scores,
+
+    totalScore: Object.values(scores).reduce(
+      (sum, n) => sum + Number(n),
+      0
+    ),
+
+    votes: stage === "最終決戦" ? Number(votes) : null,
+
+    routine: $("routineInput").value.trim()
+  };
+
+  if (
+    record.formationYear !== "" &&
+    record.yearsSinceFormation < 0
+  ) {
+    showToast("結成年は開催年より後にできません");
+    return;
+  }
+
+  await savePerformance(record);
+
+  closeDialog("performanceDialog");
+
+  const card = document.querySelector(
+    `.year-card[data-year-id="${yearId}"]`
+  );
+
+  if (card) {
+    const updated = await getPerformances(yearId);
+    await renderPerformanceManager(card, updated);
+  }
+
+  showToast("コンビデータを保存しました");
+}
 
   // 登録済みコンビデータの表示・管理
+function getM1EditionIndex(year) {
+  if (year >= 2001 && year <= 2010) {
+    return year - 2001;
+  }
 
-  function renderPerformanceManager(card, records) {
-    let manager = card.querySelector(".performance-manager");
+  if (year >= 2015) {
+    return 9 + (year - 2015) + 1;
+  }
 
-    if (!manager) {
-      manager = document.createElement("div");
+  return null;
+}
 
-      manager.className = "performance-manager";
+function getTournamentIndex(year) {
+  if (currentCompetition === "M-1グランプリ") {
+    return getM1EditionIndex(year);
+  }
 
-      manager.style.cssText =
-        "grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px";
+  return year;
+}
 
-      card.querySelector(".year-details").appendChild(manager);
+async function getAdvancementHistoryLabel(teamName, currentYear) {
+  const years = await getYearsForCompetition(currentCompetition);
+
+  const appearances = [];
+
+  for (const yearRecord of years) {
+    if (Number(yearRecord.year) >= Number(currentYear)) continue;
+
+    const performances = await getPerformances(yearRecord.id);
+
+    const appeared = performances.some(p =>
+      p.stage === "1st Round" &&
+      p.teamName.trim() === teamName.trim()
+    );
+
+    if (appeared) {
+      appearances.push(Number(yearRecord.year));
+    }
+  }
+
+  appearances.sort((a, b) => b - a);
+
+  if (appearances.length === 0) {
+    return "初進出";
+  }
+
+  const previousYear = appearances[0];
+  const currentIndex = getTournamentIndex(Number(currentYear));
+  const previousIndex = getTournamentIndex(previousYear);
+
+  const gap = currentIndex - previousIndex;
+
+  if (gap === 1) {
+    let consecutive = 1;
+    let checkYear = previousYear;
+
+    for (let i = 1; i < appearances.length; i++) {
+      const previous = appearances[i];
+
+      if (
+        getTournamentIndex(checkYear) -
+        getTournamentIndex(previous) === 1
+      ) {
+        consecutive++;
+        checkYear = previous;
+      } else {
+        break;
+      }
     }
 
-    manager.innerHTML = `
-      <div class="section-label">
-        登録済みコンビデータ（${records.length}件）
-      </div>
+    const editions = consecutive + 1;
 
-      ${
-        records.length
-          ? records.map(p => `
-              <div
-                class="performance-item"
-                data-performance-id="${esc(p.id)}"
-                style="
-                  display:flex;
-                  justify-content:space-between;
-                  gap:12px;
-                  align-items:center;
-                  padding:10px 0;
-                  border-bottom:1px solid var(--line)
-                "
-              >
+    const isAcrossOldNew =
+      currentCompetition === "M-1グランプリ" &&
+      (
+        (previousYear <= 2010 && currentYear >= 2015) ||
+        (previousYear >= 2015 && currentYear <= 2010)
+      );
 
-                <div>
-                  <strong>
-                    ${esc(p.teamName)}
-                    ${p.repechage ? "（敗者復活組）" : ""}
-                  </strong>
-
-                  <div class="hint">
-                    ${esc(p.stage)}
-                    ／ 合計 ${p.totalScore}点
-                    ／ ${p.routine ? esc(p.routine) : "ネタ未登録"}
-                  </div>
-                </div>
-
-                <div style="display:flex;gap:6px;flex-shrink:0">
-
-                  <button
-                    class="small-button"
-                    data-performance-action="edit"
-                  >
-                    編集
-                  </button>
-
-                  <button
-                    class="small-button danger"
-                    data-performance-action="delete"
-                  >
-                    削除
-                  </button>
-
-                </div>
-
-              </div>
-            `).join("")
-          : `<p class="hint">コンビデータはまだありません。</p>`
-      }
-    `;
-
-    manager.querySelectorAll("[data-performance-action]")
-      .forEach(button => {
-
-        button.addEventListener("click", async () => {
-
-          const item = button.closest(".performance-item");
-
-          const performance = records.find(
-            p => p.id === item.dataset.performanceId
-          );
-
-          if (button.dataset.performanceAction === "edit") {
-
-            await openEditPerformance(
-              card.dataset.yearId,
-              performance
-            );
-
-          } else if (
-            confirm(`${performance.teamName}のデータを削除しますか？`)
-          ) {
-
-            await deletePerformance(performance.id);
-
-            const updated = await getPerformances(
-              card.dataset.yearId
-            );
-
-            renderPerformanceManager(card, updated);
-
-            showToast("コンビデータを削除しました");
-
-          }
-
-        });
-
-      });
+    return `${editions}${isAcrossOldNew ? "大会" : "年"}連続${appearances.length + 1}回目`;
   }
+
+  const acrossOldNew =
+    currentCompetition === "M-1グランプリ" &&
+    (
+      (previousYear <= 2010 && currentYear >= 2015) ||
+      (previousYear >= 2015 && currentYear <= 2010)
+    );
+
+  return acrossOldNew
+    ? `${gap}大会ぶり${appearances.length + 1}回目`
+    : `${Number(currentYear) - previousYear}年ぶり${appearances.length + 1}回目`;
+}
+
+async function renderPerformanceManager(card, records) {
+  const manager = card.querySelector(".performance-manager");
+
+  if (!manager) return;
+
+  const yearId = card.dataset.yearId;
+
+  const year = currentYearRecords.find(r => r.id === yearId);
+
+  if (!year) return;
+
+  const finalistCount = Number(year.finalistCount) || 0;
+
+  // 1st Roundのデータを基準にコンビをまとめる
+  const firstRound = records.filter(p => p.stage === "1st Round");
+
+  const finalRound = records.filter(p => p.stage === "最終決戦");
+
+  const finalMap = new Map(
+    finalRound.map(p => [p.teamName.trim(), p])
+  );
+
+  const rows = [];
+
+  for (const p of firstRound) {
+    const final = finalMap.get(p.teamName.trim());
+
+    const history = await getAdvancementHistoryLabel(
+      p.teamName,
+      year.year
+    );
+
+    rows.push({
+      teamName: p.teamName,
+      repechage: p.repechage,
+      history,
+      firstOrder: p.order,
+      firstScore: p.totalScore,
+      finalOrder: final?.order ?? "",
+      votes: final?.votes ?? "",
+      firstRecord: p,
+      finalRecord: final || null
+    });
+  }
+
+  // 最終決戦進出組を先に並べ、票数順にする
+  const finalists = rows
+    .filter(p => p.finalRecord)
+    .sort((a, b) =>
+      Number(b.votes) - Number(a.votes) ||
+      Number(a.finalOrder) - Number(b.finalOrder)
+    );
+
+  // 最終決戦に進出していない組は1stの合計点順
+  const others = rows
+    .filter(p => !p.finalRecord)
+    .sort((a, b) =>
+      Number(b.firstScore) - Number(a.firstScore) ||
+      Number(a.firstOrder) - Number(b.firstOrder)
+    );
+
+  const ranked = [...finalists, ...others];
+
+  // 順位表
+  const bodyRows = Array.from(
+    { length: finalistCount },
+    (_, i) => {
+      const p = ranked[i];
+
+      if (!p) {
+        return `
+          <tr>
+            <td>${i + 1}位</td>
+            <td colspan="6"></td>
+          </tr>
+        `;
+      }
+
+      return `
+        <tr>
+          <td class="rank-cell">${i + 1}位</td>
+
+          <td class="team-cell">
+            <strong>
+              ${esc(p.teamName)}
+              ${p.repechage ? "（敗者復活組）" : ""}
+            </strong>
+
+            <div class="table-actions">
+
+              <button
+                class="small-button"
+                data-performance-action="edit-first"
+                data-id="${esc(p.firstRecord.id)}"
+              >編集</button>
+
+              ${
+                p.finalRecord
+                  ? `<button
+                      class="small-button"
+                      data-performance-action="edit-final"
+                      data-id="${esc(p.finalRecord.id)}"
+                    >最終決戦編集</button>`
+                  : ""
+              }
+
+              <button
+                class="small-button danger"
+                data-performance-action="delete-first"
+                data-id="${esc(p.firstRecord.id)}"
+              >削除</button>
+
+              ${
+                p.finalRecord
+                  ? `<button
+                      class="small-button danger"
+                      data-performance-action="delete-final"
+                      data-id="${esc(p.finalRecord.id)}"
+                    >最終決戦削除</button>`
+                  : ""
+              }
+
+            </div>
+          </td>
+
+          <td>${esc(p.history)}</td>
+
+          <td>${esc(p.firstOrder)}</td>
+
+          <td>${Number(p.firstScore).toLocaleString("ja-JP")}点</td>
+
+          <td>${p.finalOrder === "" ? "" : esc(p.finalOrder)}</td>
+
+          <td>${p.votes === "" ? "" : `${esc(p.votes)}票`}</td>
+        </tr>
+      `;
+    }
+  ).join("");
+
+  manager.innerHTML = `
+    <div class="ranking-table-wrap">
+
+      <table class="ranking-table">
+
+        <thead>
+
+          <tr>
+            <th rowspan="2">順位</th>
+            <th rowspan="2">コンビ名</th>
+            <th rowspan="2">決勝戦進出歴</th>
+            <th colspan="2">1st Round</th>
+            <th colspan="2">最終決戦</th>
+          </tr>
+
+          <tr>
+            <th>出番順</th>
+            <th>合計点数</th>
+            <th>出番順</th>
+            <th>票数</th>
+          </tr>
+
+        </thead>
+
+        <tbody>
+          ${bodyRows}
+        </tbody>
+
+      </table>
+
+    </div>
+  `;
+
+  // 編集・削除ボタン
+  manager.querySelectorAll("[data-performance-action]").forEach(button => {
+
+    button.addEventListener("click", async () => {
+
+      const id = button.dataset.id;
+
+      const action = button.dataset.performanceAction;
+
+      const performance = records.find(p => p.id === id);
+
+      if (!performance) return;
+
+      if (action === "edit-first" || action === "edit-final") {
+
+        await openEditPerformance(yearId, performance);
+
+        return;
+      }
+
+      if (confirm(`${performance.teamName}のデータを削除しますか？`)) {
+
+        await deletePerformance(id);
+
+        const updated = await getPerformances(yearId);
+
+        await renderPerformanceManager(card, updated);
+
+        showToast("削除しました");
+      }
+
+    });
+
+  });
+}
 
   // イベント設定
 
