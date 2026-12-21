@@ -1039,6 +1039,7 @@ function getTournamentIndex(year) {
   return year;
 }
 
+
 async function getAdvancementHistoryLabel(
   teamName,
   currentYear,
@@ -1048,8 +1049,14 @@ async function getAdvancementHistoryLabel(
 
   const appearances = [];
 
+  const current = Number(currentYear);
+  const isM1 = currentCompetition === "M-1グランプリ";
+
+  // 過去の進出年度を取得
   for (const yearRecord of years) {
-    if (Number(yearRecord.year) >= Number(currentYear)) continue;
+    const year = Number(yearRecord.year);
+
+    if (year >= current) continue;
 
     const performances = await getPerformances(yearRecord.id);
 
@@ -1059,45 +1066,102 @@ async function getAdvancementHistoryLabel(
     );
 
     if (appeared) {
-      appearances.push(Number(yearRecord.year));
+      appearances.push(year);
     }
   }
 
+  // 新しい年度から順番に並べる
   appearances.sort((a, b) => b - a);
 
+  // 初進出
   if (appearances.length === 0) {
     return "初進出";
   }
 
   const previousYear = appearances[0];
 
-  const currentIndex = getTournamentIndex(Number(currentYear));
-  const previousIndex = getTournamentIndex(previousYear);
-
-  const gap = currentIndex - previousIndex;
-
-  const isM1 = currentCompetition === "M-1グランプリ";
-
+  // 旧M-1と新M-1を跨いでいるか
   const acrossOldNew =
     isM1 &&
-    (
-      (previousYear <= 2010 && currentYear >= 2015) ||
-      (previousYear >= 2015 && currentYear <= 2010)
-    );
+    previousYear <= 2010 &&
+    current >= 2015;
 
-  if (gap === 1) {
+  // 今回と前回の間隔
+  const yearGap = current - previousYear;
+
+  const currentIndex = getTournamentIndex(current);
+  const previousIndex = getTournamentIndex(previousYear);
+
+  const editionGap = currentIndex - previousIndex;
+
+  // =====================================
+  // ① 旧M-1と新M-1を跨ぐ場合
+  // =====================================
+
+  if (acrossOldNew) {
+
+    // 1大会連続の場合
+    if (editionGap === 1) {
+
+      let consecutive = 1;
+      let checkYear = previousYear;
+
+      // さらに過去の大会も連続しているか確認
+      for (let i = 1; i < appearances.length; i++) {
+
+        const olderYear = appearances[i];
+
+        if (
+          getTournamentIndex(checkYear) -
+          getTournamentIndex(olderYear) === 1
+        ) {
+          consecutive++;
+          checkYear = olderYear;
+        } else {
+          break;
+        }
+      }
+
+      const editions = consecutive + 1;
+
+      return `${editions}大会連続${appearances.length + 1}回目`;
+    }
+
+    // 大会を空けて進出した場合
+    return `${editionGap}大会ぶり${appearances.length + 1}回目`;
+  }
+
+  // =====================================
+  // ② 同じ時代のM-1、または他の賞レース
+  // =====================================
+
+  if (yearGap === 1) {
+
     let consecutive = 1;
     let checkYear = previousYear;
 
+    // 連続している年度を数える
+    // 旧M-1と新M-1を跨いで数えない
     for (let i = 1; i < appearances.length; i++) {
-      const previous = appearances[i];
 
-      if (
-        getTournamentIndex(checkYear) -
-        getTournamentIndex(previous) === 1
-      ) {
+      const olderYear = appearances[i];
+
+      if (checkYear - olderYear === 1) {
+
+        // M-1の場合、旧・新の境界を越えない
+        if (
+          isM1 &&
+          (
+            (checkYear <= 2010 && olderYear >= 2015) ||
+            (checkYear >= 2015 && olderYear <= 2010)
+          )
+        ) {
+          break;
+        }
+
         consecutive++;
-        checkYear = previous;
+        checkYear = olderYear;
+
       } else {
         break;
       }
@@ -1105,13 +1169,13 @@ async function getAdvancementHistoryLabel(
 
     const editions = consecutive + 1;
 
-    return `${editions}${isM1 ? "大会" : "年"}連続${appearances.length + 1}回目`;
+    return `${editions}年連続${appearances.length + 1}回目`;
   }
 
-  return acrossOldNew
-    ? `${gap}大会ぶり${appearances.length + 1}回目`
-    : `${Number(currentYear) - previousYear}年ぶり${appearances.length + 1}回目`;
+  // 連続していない場合
+  return `${yearGap}年ぶり${appearances.length + 1}回目`;
 }
+
 
 async function renderPerformanceManager(card, records) {
   const manager = card.querySelector(".performance-manager");
