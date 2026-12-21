@@ -655,66 +655,119 @@ endTime: $("endTimeInput").value,
   }
 
   // コンビデータ追加
-
   async function openAddPerformance(yearId) {
-    const year = currentYearRecords.find(
-      r => r.id === yearId
-    );
+    const year = currentYearRecords.find(r => r.id === yearId);
+
+    if (!year) return;
+
+    $("performanceForm").reset();
+    $("performanceYearId").value = yearId;
+    $("editingPerformanceId").value = "";
+    $("performanceDialogTitle").textContent = "コンビデータを追加";
+
+    $("stageInput").value = "1st Round";
+    $("catchphraseInput").value = "";
+
+    renderPerformanceScores(year.judges || [], {});
+    updateStageFields();
+
+    openDialog("performanceDialog");
+  }
+
+  // コンビデータ編集
+  async function openEditPerformance(yearId, performance) {
+    const year = currentYearRecords.find(r => r.id === yearId);
 
     if (!year) return;
 
     $("performanceForm").reset();
 
     $("performanceYearId").value = yearId;
-
-    $("editingPerformanceId").value = "";
-
-    $("performanceDialogTitle").textContent = "コンビデータを追加";
-
-    renderPerformanceScores(
-      year.judges || [],
-      {}
-    );
-updateStageFields();
-    openDialog("performanceDialog");
-  }
-
-  // コンビデータ編集
-
-  async function openEditPerformance(yearId, performance) {
-    const year = currentYearRecords.find(
-      r => r.id === yearId
-    );
-
-    $("performanceForm").reset();
-
-    $("performanceYearId").value = yearId;
-
     $("editingPerformanceId").value = performance.id;
 
     $("performanceDialogTitle").textContent = "コンビデータを編集";
 
     $("stageInput").value = performance.stage || "1st Round";
-
     $("teamNameInput").value = performance.teamName || "";
-
     $("repechageInput").checked = !!performance.repechage;
 
     $("orderInput").value = performance.order ?? "";
-
-    $("formationYearInput").value =
-      performance.formationYear ?? "";
-
+    $("formationYearInput").value = performance.formationYear ?? "";
     $("votesInput").value = performance.votes ?? "";
 
+    $("catchphraseInput").value = performance.catchphrase || "";
     $("routineInput").value = performance.routine || "";
 
     renderPerformanceScores(
-      year?.judges || [],
+      year.judges || [],
       performance.scores || {}
     );
-updateStageFields();
+
+    updateStageFields(
+      performance.votedJudges || []
+    );
+
     openDialog("performanceDialog");
+  }
+
+  // ステージ別の入力欄切り替え
+  function updateStageFields(selectedJudges = null) {
+    const isFinal = $("stageInput").value === "最終決戦";
+
+    const yearId = $("performanceYearId").value;
+    const year = currentYearRecords.find(r => r.id === yearId);
+
+    $("votesField").classList.toggle("hidden", !isFinal);
+
+    $("performanceScoresBlock").classList.toggle("hidden", isFinal);
+
+    $("finalVotesByJudgeField").classList.toggle("hidden", !isFinal);
+
+    $("orderLabel").textContent = isFinal
+      ? "出番順（最終決戦）"
+      : "出番順（1st Round）";
+
+    $("orderInput").required = true;
+    $("votesInput").required = isFinal;
+
+    if (isFinal && year) {
+      const checked = selectedJudges !== null
+        ? selectedJudges
+        : [
+            ...$("finalVotesByJudge").querySelectorAll(
+              'input[type="checkbox"]:checked'
+            )
+          ].map(input => input.value);
+
+      renderFinalVoteInputs(
+        year.judges || [],
+        checked,
+        Number($("votesInput").value) || 0
+      );
+    }
+  }
+
+  // 最終決戦の投票先チェックボックス
+  function renderFinalVoteInputs(judges, selectedJudges, voteCount) {
+    const selected = new Set(selectedJudges);
+
+    $("finalVotesByJudge").innerHTML = judges
+      .map((name, index) => ({ name, index }))
+      .filter(j => j.name)
+      .map(j => `
+        <label class="score-row final-vote-row">
+          <span>${esc(j.name)}</span>
+          <input
+            type="checkbox"
+            value="${esc(j.name)}"
+            data-judge-index="${j.index}"
+            ${selected.has(j.name) ? "checked" : ""}
+          >
+        </label>
+      `)
+      .join("");
+
+    $("finalVotesByJudge").dataset.voteCount = voteCount;
   }
 
 function updateStageFields() {
