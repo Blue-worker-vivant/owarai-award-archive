@@ -1238,13 +1238,49 @@ async function renderPerformanceManager(card, records) {
 
   const ranked = [...finalists, ...others];
 
+
   // 初期順位を固定して保存
-  const originalRanks = new Map(
-    ranked.map((p, index) => [
-      p.firstRecord.id,
-      index + 1
-    ])
-  );
+  // 同順位の場合は次の順位を飛ばす方式
+  // 例：1位、2位、2位、4位
+
+  const originalRanks = new Map();
+
+  ranked.forEach((p, index) => {
+    let rank = index + 1;
+
+    if (index > 0) {
+      const previous = ranked[index - 1];
+
+      const bothFinalists =
+        !!p.finalRecord && !!previous.finalRecord;
+
+      const bothNonFinalists =
+        !p.finalRecord && !previous.finalRecord;
+
+      let isTie = false;
+
+      if (bothFinalists) {
+        // 最終決戦進出組は票数、
+        // 同票なら1st Roundの合計点数で比較
+        isTie =
+          p.votes === previous.votes &&
+          p.firstScore === previous.firstScore;
+
+      } else if (bothNonFinalists) {
+        // 最終決戦に進出していない組は
+        // 1st Roundの合計点数で比較
+        isTie =
+          p.firstScore === previous.firstScore;
+      }
+
+      if (isTie) {
+        rank = originalRanks.get(previous.firstRecord.id);
+      }
+    }
+
+    originalRanks.set(p.firstRecord.id, rank);
+  });
+
 
   // 並び替え状態
   let activeSortKey = null;
