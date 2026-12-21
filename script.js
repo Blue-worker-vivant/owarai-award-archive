@@ -358,6 +358,10 @@ function formatDateTime(record) {
 
           ${detailLine("総エントリー数", entry)}
 
+${detailLine("決勝進出組数", record.finalistCount ? `${record.finalistCount}組` : "未登録")}
+
+${detailLine("最終決戦進出人数", record.finalCount ? `${record.finalCount}組` : "未登録")}
+
         </div>
 
 <div class="detail-bottom">
@@ -372,7 +376,10 @@ function formatDateTime(record) {
 
 </div>
 
-<div class="judge-seats-display">
+<div
+  class="judge-seats-display"
+  style="--judge-count:${Math.max(1, (record.judges || []).length)}"
+>
   ${(record.judges || []).map((name, i) => {
     const match = (name || "").match(/^(.+?)[（(](.+?)[）)]$/);
 
@@ -618,6 +625,17 @@ endTime: $("endTimeInput").value,
 finalistCount: Number($("finalistCountInput").value) || 0,
 finalCount: Number($("finalCountInput").value) || 0,
 
+const finalistCount = Number($("finalistCountInput").value);
+const finalCount = Number($("finalCountInput").value);
+
+if (
+  finalistCount < 1 ||
+  finalCount < 1 ||
+  finalCount > finalistCount
+) {
+  showToast("決勝進出組数と最終決戦進出人数を正しく入力してください");
+  return;
+}
     };
 
     try {
