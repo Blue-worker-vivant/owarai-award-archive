@@ -632,18 +632,6 @@ endTime: $("endTimeInput").value,
       finalistCount: Number($("finalistCountInput").value) || 0,
 
       finalCount: Number($("finalCountInput").value) || 0,
-
-const finalistCount = Number($("finalistCountInput").value);
-const finalCount = Number($("finalCountInput").value);
-
-if (
-  finalistCount < 1 ||
-  finalCount < 1 ||
-  finalCount > finalistCount
-) {
-  showToast("決勝進出組数と最終決戦進出人数を正しく入力してください");
-  return;
-}
     };
 
     try {
