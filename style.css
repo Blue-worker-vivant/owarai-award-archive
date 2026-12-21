@@ -664,3 +664,137 @@ button {
     font-size: 11px;
   }
 }
+
+/* =====================================
+   審査員席・大会詳細
+===================================== */
+
+.judge-seats-display {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--judge-count), minmax(0, 1fr));
+  border: 1px solid var(--line);
+  background: #fff;
+  overflow: hidden;
+}
+
+.judge-seat {
+  min-width: 0;
+  min-height: 72px;
+  padding: 12px 5px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.judge-seat:last-child {
+  border-right: 0;
+}
+
+.judge-seat strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.judge-seat small {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* =====================================
+   順位表
+===================================== */
+
+.performance-manager {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 4px;
+}
+
+.ranking-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ranking-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #fff;
+  font-size: 13px;
+}
+
+.ranking-table th,
+.ranking-table td {
+  border: 1px solid var(--line);
+  padding: 12px 9px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.ranking-table thead th {
+  background: #f1f1ef;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ranking-table tbody tr:hover {
+  background: #fafafa;
+}
+
+.ranking-table .rank-cell {
+  font-weight: 800;
+  white-space: nowrap;
+  width: 65px;
+}
+
+.ranking-table .team-cell {
+  text-align: left;
+  min-width: 160px;
+}
+
+.ranking-table .team-cell strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.table-actions .small-button {
+  padding: 5px 7px;
+  font-size: 10px;
+}
+
+/* =====================================
+   スマートフォン対応
+===================================== */
+
+@media (max-width: 650px) {
+
+  .judge-seats-display {
+    overflow-x: auto;
+  }
+
+  .judge-seat {
+    min-width: 75px;
+  }
+
+  .ranking-table {
+    min-width: 850px;
+  }
+
+}
