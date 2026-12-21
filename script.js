@@ -1126,11 +1126,56 @@ async function renderPerformanceManager(card, records) {
 
   const finalistCount = Number(year.finalistCount) || 0;
 
-  // 1st Roundのデータを基準にコンビをまとめる
-  const firstRound = records.filter(p => p.stage === "1st Round");
+  const judges = (year.judges || []).filter(Boolean);
 
-  const finalRound = records.filter(p => p.stage === "最終決戦");
+  const firstRound = records.filter(
+    p => p.stage === "1st Round"
+  );
 
+  const finalRound = records.filter(
+    p => p.stage === "最終決戦"
+  );
+
+  // 平均点と各換算点を計算・保存
+  for (let i = 0; i < firstRound.length; i++) {
+    const p = firstRound[i];
+
+    const count = judges.length;
+
+    const average = count
+      ? Number((Number(p.totalScore || 0) / count).toFixed(10))
+      : null;
+
+    const metrics = {
+      judgeCount: count,
+      averageScore: average,
+      averageScoreX5: average === null
+        ? null
+        : Number((average * 5).toFixed(10)),
+      averageScoreX7: average === null
+        ? null
+        : Number((average * 7).toFixed(10)),
+      averageScoreX9: average === null
+        ? null
+        : Number((average * 9).toFixed(10))
+    };
+
+    if (
+      p.averageScore === undefined ||
+      p.averageScoreX5 === undefined ||
+      p.averageScoreX7 === undefined ||
+      p.averageScoreX9 === undefined ||
+      p.judgeCount === undefined
+    ) {
+      const updated = { ...p, ...metrics };
+
+      await savePerformance(updated);
+
+      firstRound[i] = updated;
+    }
+  }
+
+  // 最終決戦データをコンビ名で紐付け
   const finalMap = new Map(
     finalRound.map(p => [p.teamName.trim(), p])
   );
@@ -1142,115 +1187,340 @@ async function renderPerformanceManager(card, records) {
 
     const history = await getAdvancementHistoryLabel(
       p.teamName,
-      year.year
+      year.year,
+      "1st Round"
     );
+
+    const finalHistory = final
+      ? await getAdvancementHistoryLabel(
+          p.teamName,
+          year.year,
+          "最終決戦"
+        )
+      : "";
 
     rows.push({
       teamName: p.teamName,
       repechage: p.repechage,
+
       history,
-      firstOrder: p.order,
-      firstScore: p.totalScore,
-      finalOrder: final?.order ?? "",
-      votes: final?.votes ?? "",
+      finalHistory,
+
+      firstOrder: Number(p.order),
+      firstScore: Number(p.totalScore || 0),
+
+      finalOrder: final ? Number(final.order) : "",
+      votes: final ? Number(final.votes || 0) : "",
+
       firstRecord: p,
       finalRecord: final || null
     });
   }
 
-  // 最終決戦進出組を先に並べ、票数順にする
+  // 初期順位を計算
+  // 最終決戦進出組は票数順。
+  // 同票なら1st Roundの合計点順。
   const finalists = rows
     .filter(p => p.finalRecord)
     .sort((a, b) =>
-      Number(b.votes) - Number(a.votes) ||
-      Number(a.finalOrder) - Number(b.finalOrder)
+      b.votes - a.votes ||
+      b.firstScore - a.firstScore ||
+      a.firstOrder - b.firstOrder
     );
 
-  // 最終決戦に進出していない組は1stの合計点順
+  // 最終決戦に進出していない組は1st Roundの点数順
   const others = rows
     .filter(p => !p.finalRecord)
     .sort((a, b) =>
-      Number(b.firstScore) - Number(a.firstScore) ||
-      Number(a.firstOrder) - Number(b.firstOrder)
+      b.firstScore - a.firstScore ||
+      a.firstOrder - b.firstOrder
     );
 
   const ranked = [...finalists, ...others];
 
-  // 順位表
-  const bodyRows = Array.from(
-    { length: finalistCount },
-    (_, i) => {
-      const p = ranked[i];
+  // 初期順位を固定して保存
+  const originalRanks = new Map(
+    ranked.map((p, index) => [
+      p.firstRecord.id,
+      index + 1
+    ])
+  );
 
-      if (!p) {
+  // 並び替え状態
+  let activeSortKey = null;
+  let sortCycle = 0;
+
+  // 審査員席と点数
+  function makeScoreSeats(record) {
+    return `
+      <div
+        class="score-seats"
+        style="--judge-count:${Math.max(1, judges.length)}"
+      >
+        ${judges.map(name => {
+          const score = record.scores?.[name];
+
+          const hasScore =
+            score !== undefined &&
+            score !== null &&
+            score !== "";
+
+          const gold = hasScore && Number(score) >= 90;
+
+          return `
+            <div class="score-seat">
+              <div class="score-seat-name">
+                ${esc(name)}
+              </div>
+
+              <div class="score-seat-value ${
+                hasScore
+                  ? gold
+                    ? "score-gold"
+                    : "score-silver"
+                  : ""
+              }">
+                ${hasScore ? `${esc(score)}点` : "—"}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  // 編集・削除ボタン
+  function actionButtons(record, label) {
+    return `
+      <div class="detail-actions">
+        <button
+          class="small-button"
+          data-performance-action="edit"
+          data-id="${esc(record.id)}"
+        >編集</button>
+
+        <button
+          class="small-button danger"
+          data-performance-action="delete"
+          data-id="${esc(record.id)}"
+        >削除</button>
+      </div>
+    `;
+  }
+
+  // 1st Round詳細
+  const firstDetails = [...firstRound]
+    .sort((a, b) => Number(a.order) - Number(b.order))
+    .map(p => {
+      const rank = originalRanks.get(p.id);
+
+      return `
+        <section class="team-detail">
+
+          <div class="team-detail-heading">
+            <h3>
+              ${esc(p.order)}番目：${esc(p.teamName)}
+              ${p.repechage ? "（敗者復活組）" : ""}
+            </h3>
+
+            ${actionButtons(p, "1st Round")}
+          </div>
+
+          <div class="team-detail-info">
+            <div>
+              <strong>決勝進出歴：</strong>
+              ${esc(
+                rows.find(r => r.firstRecord.id === p.id)?.history || ""
+              )}
+            </div>
+
+            <div>
+              <strong>順位：</strong>
+              ${rank}位
+            </div>
+
+            <div>
+              <strong>キャッチコピー：</strong>
+              ${esc(p.catchphrase || "未登録")}
+            </div>
+
+            <div>
+              <strong>合計得点：</strong>
+              ${Number(p.totalScore || 0).toLocaleString("ja-JP")}点
+            </div>
+
+            <div>
+              <strong>披露ネタ：</strong>
+              ${esc(p.routine || "未登録")}
+            </div>
+          </div>
+
+          ${makeScoreSeats(p)}
+
+        </section>
+      `;
+    }).join("");
+
+  // 最終決戦詳細
+  const finalDetails = [...finalRound]
+    .sort((a, b) => Number(a.order) - Number(b.order))
+    .map(p => {
+      const history = rows.find(
+        r => r.finalRecord?.id === p.id
+      )?.finalHistory || "";
+
+      return `
+        <section class="team-detail">
+
+          <div class="team-detail-heading">
+            <h3>
+              ${esc(p.order)}番目：${esc(p.teamName)}
+            </h3>
+
+            ${actionButtons(p, "最終決戦")}
+          </div>
+
+          <div class="team-detail-info">
+            <div>
+              <strong>最終決戦進出歴：</strong>
+              ${esc(history)}
+            </div>
+
+            <div>
+              <strong>票数：</strong>
+              ${esc(p.votes ?? 0)}票
+            </div>
+
+            <div>
+              <strong>披露ネタ：</strong>
+              ${esc(p.routine || "未登録")}
+            </div>
+          </div>
+
+        </section>
+      `;
+    }).join("");
+
+  // 最終決戦の投票対応表
+  const finalVoteMap = new Map();
+
+  finalRound.forEach(p => {
+    (p.votedJudges || []).forEach(name => {
+      finalVoteMap.set(name, p.teamName);
+    });
+  });
+
+  const finalVoteSeats = `
+    <div class="final-vote-grid"
+      style="--judge-count:${Math.max(1, judges.length)}">
+
+      ${judges.map(name => {
+        const votedTeam = finalVoteMap.get(name);
+
+        return `
+          <div class="final-vote-column">
+
+            <div class="final-vote-judge">
+              ${esc(name)}
+            </div>
+
+            <div class="final-vote-team">
+              ${esc(votedTeam || "未投票")}
+            </div>
+
+          </div>
+        `;
+      }).join("")}
+
+    </div>
+  `;
+
+  // 順位表を描画
+  function renderTable() {
+    let displayRows = [...ranked];
+
+    if (activeSortKey && sortCycle !== 0) {
+      const descending = sortCycle === 1
+        ? ["firstScore", "votes"].includes(activeSortKey)
+        : !["firstScore", "votes"].includes(activeSortKey);
+
+      displayRows.sort((a, b) => {
+        const av = a[activeSortKey];
+        const bv = b[activeSortKey];
+
+        if (av === "" || av == null) return 1;
+        if (bv === "" || bv == null) return -1;
+
+        const result = Number(av) - Number(bv);
+
+        if (result === 0) {
+          return originalRanks.get(a.firstRecord.id) -
+            originalRanks.get(b.firstRecord.id);
+        }
+
+        return descending ? -result : result;
+      });
+    }
+
+    const bodyRows = Array.from(
+      { length: finalistCount },
+      (_, i) => {
+        const p = displayRows[i];
+
+        if (!p) {
+          return `
+            <tr>
+              <td class="rank-cell">${i + 1}位</td>
+              <td colspan="6"></td>
+            </tr>
+          `;
+        }
+
         return `
           <tr>
-            <td>${i + 1}位</td>
-            <td colspan="6"></td>
+            <td class="rank-cell">
+              ${originalRanks.get(p.firstRecord.id)}位
+            </td>
+
+            <td class="team-cell">
+              <strong>
+                ${esc(p.teamName)}
+                ${p.repechage ? "（敗者復活組）" : ""}
+              </strong>
+            </td>
+
+            <td>${esc(p.history)}</td>
+
+            <td>${esc(p.firstOrder)}</td>
+
+            <td>
+              ${p.firstScore.toLocaleString("ja-JP")}点
+            </td>
+
+            <td>
+              ${p.finalRecord ? esc(p.finalOrder) : ""}
+            </td>
+
+            <td>
+              ${p.finalRecord ? `${esc(p.votes)}票` : ""}
+            </td>
           </tr>
         `;
       }
+    ).join("");
 
-      return `
-        <tr>
-          <td class="rank-cell">${i + 1}位</td>
+    manager.querySelector("tbody").innerHTML = bodyRows;
 
-          <td class="team-cell">
-            <strong>
-              ${esc(p.teamName)}
-              ${p.repechage ? "（敗者復活組）" : ""}
-            </strong>
+    manager.querySelectorAll("[data-sort-key]").forEach(button => {
+      const key = button.dataset.sortKey;
 
-            <div class="table-actions">
+      const active = key === activeSortKey;
 
-              <button
-                class="small-button"
-                data-performance-action="edit-first"
-                data-id="${esc(p.firstRecord.id)}"
-              >編集</button>
-
-              ${
-                p.finalRecord
-                  ? `<button
-                      class="small-button"
-                      data-performance-action="edit-final"
-                      data-id="${esc(p.finalRecord.id)}"
-                    >最終決戦編集</button>`
-                  : ""
-              }
-
-              <button
-                class="small-button danger"
-                data-performance-action="delete-first"
-                data-id="${esc(p.firstRecord.id)}"
-              >削除</button>
-
-              ${
-                p.finalRecord
-                  ? `<button
-                      class="small-button danger"
-                      data-performance-action="delete-final"
-                      data-id="${esc(p.finalRecord.id)}"
-                    >最終決戦削除</button>`
-                  : ""
-              }
-
-            </div>
-          </td>
-
-          <td>${esc(p.history)}</td>
-
-          <td>${esc(p.firstOrder)}</td>
-
-          <td>${Number(p.firstScore).toLocaleString("ja-JP")}点</td>
-
-          <td>${p.finalOrder === "" ? "" : esc(p.finalOrder)}</td>
-
-          <td>${p.votes === "" ? "" : `${esc(p.votes)}票`}</td>
-        </tr>
-      `;
-    }
-  ).join("");
+      button.dataset.sortState = active
+        ? String(sortCycle)
+        : "0";
+    });
+  }
 
   manager.innerHTML = `
     <div class="ranking-table-wrap">
@@ -1268,28 +1538,86 @@ async function renderPerformanceManager(card, records) {
           </tr>
 
           <tr>
-            <th>出番順</th>
-            <th>合計点数</th>
-            <th>出番順</th>
-            <th>票数</th>
+            <th>
+              <button class="sort-button" data-sort-key="firstOrder">
+                出番順 ↕
+              </button>
+            </th>
+
+            <th>
+              <button class="sort-button" data-sort-key="firstScore">
+                合計点数 ↕
+              </button>
+            </th>
+
+            <th>
+              <button class="sort-button" data-sort-key="finalOrder">
+                出番順 ↕
+              </button>
+            </th>
+
+            <th>
+              <button class="sort-button" data-sort-key="votes">
+                票数 ↕
+              </button>
+            </th>
           </tr>
 
         </thead>
 
-        <tbody>
-          ${bodyRows}
-        </tbody>
+        <tbody></tbody>
 
       </table>
 
     </div>
+
+    <div class="performance-details">
+
+      <h2 class="performance-stage-title">
+        1st Round
+      </h2>
+
+      ${firstDetails || '<p class="hint">まだ登録されていません。</p>'}
+
+      <h2 class="performance-stage-title final-stage-title">
+        最終決戦
+      </h2>
+
+      ${finalDetails || '<p class="hint">まだ登録されていません。</p>'}
+
+      <div class="final-vote-section">
+        <h3>審査員の投票先</h3>
+        ${finalVoteSeats}
+      </div>
+
+    </div>
   `;
 
-  // 編集・削除ボタン
+  renderTable();
+
+  // 順位表の並び替え
+  manager.querySelectorAll("[data-sort-key]").forEach(button => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.sortKey;
+
+      if (activeSortKey === key) {
+        sortCycle = (sortCycle + 1) % 3;
+      } else {
+        activeSortKey = key;
+        sortCycle = 1;
+      }
+
+      if (sortCycle === 0) {
+        activeSortKey = null;
+      }
+
+      renderTable();
+    });
+  });
+
+  // 詳細部分の編集・削除
   manager.querySelectorAll("[data-performance-action]").forEach(button => {
-
     button.addEventListener("click", async () => {
-
       const id = button.dataset.id;
 
       const action = button.dataset.performanceAction;
@@ -1298,14 +1626,15 @@ async function renderPerformanceManager(card, records) {
 
       if (!performance) return;
 
-      if (action === "edit-first" || action === "edit-final") {
-
+      if (action === "edit") {
         await openEditPerformance(yearId, performance);
-
         return;
       }
 
-      if (confirm(`${performance.teamName}のデータを削除しますか？`)) {
+      if (action === "delete") {
+        if (!confirm(`${performance.teamName}のデータを削除しますか？`)) {
+          return;
+        }
 
         await deletePerformance(id);
 
@@ -1315,9 +1644,7 @@ async function renderPerformanceManager(card, records) {
 
         showToast("削除しました");
       }
-
     });
-
   });
 }
 
