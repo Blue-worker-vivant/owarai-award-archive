@@ -1814,6 +1814,40 @@ async function renderPerformanceManager(card, records) {
 
   });
 
+// コンビ名入力時にエントリーナンバーを自動取得
+$("teamNameInput").addEventListener("input", async () => {
+  const yearId = $("performanceYearId").value;
+  const year = currentYearRecords.find(r => r.id === yearId);
+
+  if (!year) return;
+
+  const isFinal = $("stageInput").value === "最終決戦";
+
+  $("matchedEntryNumberField").classList.toggle(
+    "hidden",
+    !isFinal
+  );
+
+  if (!isFinal) return;
+
+  const teamName = $("teamNameInput").value.trim();
+
+  if (!teamName) {
+    $("matchedEntryNumberInput").value = "";
+    return;
+  }
+
+  const records = await getPerformances(yearId);
+
+  const firstRecord = records.find(p =>
+    p.stage === "1st Round" &&
+    p.teamName.trim() === teamName
+  );
+
+  $("matchedEntryNumberInput").value =
+    firstRecord?.entryNumber ?? "未登録";
+});
+
   // フォーム送信
 
   $("yearForm").addEventListener(
@@ -1831,6 +1865,35 @@ async function renderPerformanceManager(card, records) {
     "change",
     updateStageFields
   );
+
+$("stageInput").addEventListener("change", async () => {
+  const isFinal = $("stageInput").value === "最終決戦";
+
+  $("matchedEntryNumberField").classList.toggle(
+    "hidden",
+    !isFinal
+  );
+
+  if (!isFinal) {
+    $("matchedEntryNumberInput").value = "";
+    return;
+  }
+
+  const yearId = $("performanceYearId").value;
+  const teamName = $("teamNameInput").value.trim();
+
+  if (!yearId || !teamName) return;
+
+  const records = await getPerformances(yearId);
+
+  const firstRecord = records.find(p =>
+    p.stage === "1st Round" &&
+    p.teamName.trim() === teamName
+  );
+
+  $("matchedEntryNumberInput").value =
+    firstRecord?.entryNumber ?? "未登録";
+});
 
   // 最終決戦の投票数変更
   $("votesInput").addEventListener("input", () => {
