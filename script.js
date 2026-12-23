@@ -1200,44 +1200,48 @@ async function renderPerformanceManager(card, records) {
     p => p.stage === "最終決戦"
   );
 
-  // 平均点と各換算点を計算・保存
-  for (let i = 0; i < firstRound.length; i++) {
-    const p = firstRound[i];
+// 平均点と各換算点を計算・保存
+for (let i = 0; i < firstRound.length; i++) {
+  const p = firstRound[i];
 
-    const count = judges.length;
+  const count = judges.length;
 
-    const average = count
-      ? Number((Number(p.totalScore || 0) / count).toFixed(10))
-      : null;
+  const scoreForAverage = isSpecial2001(year.year)
+    ? Number(p.specialTotalScore ?? 0)
+    : Number(p.totalScore || 0);
 
-    const metrics = {
-      judgeCount: count,
-      averageScore: average,
-      averageScoreX5: average === null
-        ? null
-        : Number((average * 5).toFixed(10)),
-      averageScoreX7: average === null
-        ? null
-        : Number((average * 7).toFixed(10)),
-      averageScoreX9: average === null
-        ? null
-        : Number((average * 9).toFixed(10))
-    };
+  const average = count
+    ? Number((scoreForAverage / count).toFixed(10))
+    : null;
 
-    if (
-      p.averageScore === undefined ||
-      p.averageScoreX5 === undefined ||
-      p.averageScoreX7 === undefined ||
-      p.averageScoreX9 === undefined ||
-      p.judgeCount === undefined
-    ) {
-      const updated = { ...p, ...metrics };
+  const metrics = {
+    judgeCount: count,
+    averageScore: average,
+    averageScoreX5: average === null
+      ? null
+      : Number((average * 5).toFixed(10)),
+    averageScoreX7: average === null
+      ? null
+      : Number((average * 7).toFixed(10)),
+    averageScoreX9: average === null
+      ? null
+      : Number((average * 9).toFixed(10))
+  };
 
-      await savePerformance(updated);
+  if (
+    p.averageScore === undefined ||
+    p.averageScoreX5 === undefined ||
+    p.averageScoreX7 === undefined ||
+    p.averageScoreX9 === undefined ||
+    p.judgeCount === undefined
+  ) {
+    const updated = { ...p, ...metrics };
 
-      firstRound[i] = updated;
-    }
+    await savePerformance(updated);
+
+    firstRound[i] = updated;
   }
+}
 
   // 最終決戦データをコンビ名で紐付け
   const finalMap = new Map(
@@ -1270,11 +1274,29 @@ async function renderPerformanceManager(card, records) {
       history,
       finalHistory,
 
-      firstOrder: Number(p.order),
-      firstScore: Number(p.totalScore || 0),
+firstOrder: p.order,
 
-      finalOrder: final ? Number(final.order) : "",
-      votes: final ? Number(final.votes || 0) : "",
+firstScore: Number(p.totalScore || 0),
+
+specialScore: Number(
+  p.specialTotalScore ??
+  Object.values(p.scores || {}).reduce(
+    (sum, n) => sum + Number(n || 0),
+    0
+  )
+),
+
+generalScore: Number(
+  p.generalTotalScore ??
+  Object.values(p.generalScores || {}).reduce(
+    (sum, n) => sum + Number(n || 0),
+    0
+  )
+),
+
+finalOrder: final ? final.order : "",
+
+votes: final ? Number(final.votes || 0) : "",
 
       firstRecord: p,
       finalRecord: final || null
@@ -1350,44 +1372,158 @@ async function renderPerformanceManager(card, records) {
   let activeSortKey = null;
   let sortCycle = 0;
 
-  // 審査員席と点数
-  function makeScoreSeats(record) {
+// 審査員席と点数
+function makeScoreSeats(record) {
+  if (isSpecial2001(year.year)) {
+    const specialSeats = judges.map(name => {
+      const score = record.scores?.[name];
+
+      const hasScore =
+        score !== undefined &&
+        score !== null &&
+        score !== "";
+
+      return `
+        <div class="score-seat">
+          <div class="score-seat-name">
+            ${esc(name)}
+          </div>
+
+          <div class="score-seat-value ${
+            hasScore
+              ? Number(score) >= 90
+                ? "score-gold"
+                : "score-silver"
+              : ""
+          }">
+            ${hasScore ? `${esc(score)}点` : "—"}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const generalSeats = GENERAL_JUDGES_2001.map(name => {
+      const score = record.generalScores?.[name];
+
+      const hasScore =
+        score !== undefined &&
+        score !== null &&
+        score !== "";
+
+      return `
+        <div class="score-seat">
+          <div class="score-seat-name">
+            ${name}
+          </div>
+
+          <div class="score-seat-value ${
+            hasScore
+              ? Number(score) >= 90
+                ? "score-gold"
+                : "score-silver"
+              : ""
+          }">
+            ${hasScore ? `${esc(score)}点` : "—"}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const specialTotal = Number(
+      record.specialTotalScore ??
+      Object.values(record.scores || {}).reduce(
+        (sum, n) => sum + Number(n || 0),
+        0
+      )
+    );
+
+    const generalTotal = Number(
+      record.generalTotalScore ??
+      Object.values(record.generalScores || {}).reduce(
+        (sum, n) => sum + Number(n || 0),
+        0
+      )
+    );
+
     return `
-      <div
-        class="score-seats"
-        style="--judge-count:${Math.max(1, judges.length)}"
-      >
-        ${judges.map(name => {
-          const score = record.scores?.[name];
+      <div class="score-seats special-2001-score-seats">
 
-          const hasScore =
-            score !== undefined &&
-            score !== null &&
-            score !== "";
+        <div class="score-group special-score-group">
+          <div class="score-group-title">
+            特別審査員
+          </div>
 
-          const gold = hasScore && Number(score) >= 90;
+          <div class="score-group-seats">
+            ${specialSeats}
+          </div>
 
-          return `
-            <div class="score-seat">
-              <div class="score-seat-name">
-                ${esc(name)}
-              </div>
+          <div class="score-group-total">
+            特別審査員合計点数
+            <strong>${specialTotal} / 700点</strong>
+          </div>
+        </div>
 
-              <div class="score-seat-value ${
-                hasScore
-                  ? gold
-                    ? "score-gold"
-                    : "score-silver"
-                  : ""
-              }">
-                ${hasScore ? `${esc(score)}点` : "—"}
-              </div>
-            </div>
-          `;
-        }).join("")}
+        <div class="score-group general-score-group">
+          <div class="score-group-title">
+            一般審査員
+          </div>
+
+          <div class="score-group-seats">
+            ${generalSeats}
+          </div>
+
+          <div class="score-group-total">
+            一般審査員合計点数
+            <strong>${generalTotal} / 300点</strong>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="score-grand-total">
+        合計点数
+        <strong>${specialTotal + generalTotal} / 1000点</strong>
       </div>
     `;
   }
+
+  // 通常年度
+  return `
+    <div
+      class="score-seats"
+      style="--judge-count:${Math.max(1, judges.length)}"
+    >
+      ${judges.map(name => {
+        const score = record.scores?.[name];
+
+        const hasScore =
+          score !== undefined &&
+          score !== null &&
+          score !== "";
+
+        const gold = hasScore && Number(score) >= 90;
+
+        return `
+          <div class="score-seat">
+            <div class="score-seat-name">
+              ${esc(name)}
+            </div>
+
+            <div class="score-seat-value ${
+              hasScore
+                ? gold
+                  ? "score-gold"
+                  : "score-silver"
+                : ""
+            }">
+              ${hasScore ? `${esc(score)}点` : "—"}
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
 
   // 編集・削除ボタン
   function actionButtons(record, label) {
@@ -1427,6 +1563,11 @@ async function renderPerformanceManager(card, records) {
           </div>
 
           <div class="team-detail-info">
+<div>
+  <strong>エントリーナンバー：</strong>
+  ${esc(p.entryNumber ?? "未登録")}
+</div>
+
             <div>
               <strong>決勝進出歴：</strong>
               ${esc(
@@ -1444,10 +1585,30 @@ async function renderPerformanceManager(card, records) {
               ${esc(p.catchphrase || "未登録")}
             </div>
 
-            <div>
-              <strong>合計得点：</strong>
-              ${Number(p.totalScore || 0).toLocaleString("ja-JP")}点
-            </div>
+<div>
+  <strong>合計得点：</strong>
+  ${
+    isSpecial2001(year.year)
+      ? `${Number(p.totalScore || 0).toLocaleString("ja-JP")} / 1000点`
+      : `${Number(p.totalScore || 0).toLocaleString("ja-JP")}点`
+  }
+</div>
+
+${
+  isSpecial2001(year.year)
+    ? `
+      <div>
+        <strong>特別審査員合計点数：</strong>
+        ${Number(p.specialTotalScore || 0)} / 700点
+      </div>
+
+      <div>
+        <strong>一般審査員合計点数：</strong>
+        ${Number(p.generalTotalScore || 0)} / 300点
+      </div>
+    `
+    : ""
+}
 
             <div>
               <strong>披露ネタ：</strong>
@@ -1473,14 +1634,23 @@ async function renderPerformanceManager(card, records) {
         <section class="team-detail">
 
           <div class="team-detail-heading">
-            <h3>
-              ${esc(p.order)}番目：${esc(p.teamName)}
-            </h3>
+<h3>
+  ${
+    isSpecial2001(year.year)
+      ? `${esc(p.order)}：${esc(p.teamName)}`
+      : `${esc(p.order)}番目：${esc(p.teamName)}`
+  }
+</h3>
 
             ${actionButtons(p, "最終決戦")}
           </div>
 
           <div class="team-detail-info">
+<div>
+  <strong>エントリーナンバー：</strong>
+  ${esc(p.entryNumber ?? "未登録")}
+</div>
+
             <div>
               <strong>最終決戦進出歴：</strong>
               ${esc(history)}
