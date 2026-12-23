@@ -1861,6 +1861,18 @@ async function renderPerformanceManager(card, records) {
     addHostRow();
   });
 
+// 開催年変更時に2001年専用の審査員設定へ切り替える
+$("yearInput").addEventListener("input", () => {
+  const year = Number($("yearInput").value);
+
+  if (isSpecial2001(year)) {
+    renderJudgeInputs(7);
+  } else {
+    $("judgeCountInput").readOnly = false;
+    renderJudgeInputs($("judgeCountInput").value);
+  }
+});
+
   // 審査員人数変更
 
   $("judgeCountInput").addEventListener("input", () => {
