@@ -376,24 +376,55 @@ ${detailLine("最終決戦進出人数", record.finalCount ? `${record.finalCoun
 
 </div>
 
-<div
-  class="judge-seats-display"
-  style="--judge-count:${Math.max(1, (record.judges || []).length)}"
->
-  ${(record.judges || []).map((name, i) => {
-    const match = (name || "").match(/^(.+?)[（(](.+?)[）)]$/);
+<div class="judge-seats-display ${
+  isSpecial2001(record.year) ? "special-2001-judge-seats" : ""
+}">
+  ${
+    isSpecial2001(record.year)
+      ? `
+        <div class="judge-group special-judge-group">
+          <div class="judge-group-title">
+            特別審査員
+          </div>
 
-    return `
-      <div class="judge-seat">
-        ${
-          match
-            ? `<strong>${esc(match[1])}</strong>
-               <small>（${esc(match[2])}）</small>`
-            : `<strong>${esc(name || "")}</strong>`
-        }
-      </div>
-    `;
-  }).join("")}
+          <div class="judge-group-seats">
+            ${(record.judges || []).map(name => `
+              <div class="judge-seat">
+                <strong>${esc(name)}</strong>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="judge-group general-judge-group">
+          <div class="judge-group-title">
+            一般審査員
+          </div>
+
+          <div class="judge-group-seats">
+            ${GENERAL_JUDGES_2001.map(name => `
+              <div class="judge-seat">
+                <strong>${esc(name)}</strong>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `
+      : (record.judges || []).map(name => `
+          <div class="judge-seat">
+            ${
+              (() => {
+                const match = (name || "").match(/^(.+?)[（(](.+?)[）)]$/);
+
+                return match
+                  ? `<strong>${esc(match[1])}</strong>
+                     <small>（${esc(match[2])}）</small>`
+                  : `<strong>${esc(name || "")}</strong>`;
+              })()
+            }
+          </div>
+        `).join("")
+  }
 </div>
 
 <div class="performance-manager"></div>
@@ -441,38 +472,48 @@ await renderPerformanceManager(card, performances);
     $("hostsList").appendChild(row);
   }
 
-  // 審査員入力欄
+// 審査員入力欄
+function renderJudgeInputs(count, values = []) {
+  const year = Number($("yearInput").value);
+  const is2001 = isSpecial2001(year);
 
-  function renderJudgeInputs(count, values = []) {
-    const previous = [
-      ...$("judgesList").querySelectorAll("input")
-    ].map(i => i.value);
+  const previous = [
+    ...$("judgesList").querySelectorAll("input")
+  ].map(i => i.value);
 
-    const names = values.length ? values : previous;
+  const names = values.length ? values : previous;
 
-    const safeCount = Math.max(
-      0,
-      Math.min(30, Number(count) || 0)
-    );
+  const safeCount = is2001
+    ? 7
+    : Math.max(
+        0,
+        Math.min(30, Number(count) || 0)
+      );
 
-    $("judgesList").innerHTML = Array.from(
-      { length: safeCount },
-      (_, i) => `
-        <div class="judge-item">
-
-          <label>審査員席 ${i + 1}</label>
-
-          <input
-            type="text"
-            data-judge-index="${i}"
-            placeholder="審査員名"
-            value="${esc(names[i] || "")}"
-          >
-
-        </div>
-      `
-    ).join("");
+  if (is2001) {
+    $("judgeCountInput").value = 7;
+    $("judgeCountInput").readOnly = true;
+  } else {
+    $("judgeCountInput").readOnly = false;
   }
+
+  $("judgesList").innerHTML = Array.from(
+    { length: safeCount },
+    (_, i) => `
+      <div class="judge-item">
+        <label>審査員席 ${i + 1}</label>
+
+        <input
+          type="text"
+          data-judge-index="${i}"
+          placeholder="審査員名"
+          value="${esc(names[i] || "")}"
+          ${is2001 ? "required" : ""}
+        >
+      </div>
+    `
+  ).join("");
+}
 
   function collectHosts() {
     return [
@@ -514,6 +555,21 @@ await renderPerformanceManager(card, performances);
       ? `<img src="${currentLogoData}" alt="ロゴプレビュー">`
       : "NO IMAGE";
   }
+
+// 2001年大会の特別仕様判定
+function isSpecial2001(year) {
+  return (
+    currentCompetition === "M-1グランプリ" &&
+    Number(year) === 2001
+  );
+}
+
+// 一般審査員の固定名
+const GENERAL_JUDGES_2001 = [
+  "札幌",
+  "大阪",
+  "福岡"
+];
 
 function isValidCompetitionYear(year) {
   if (currentCompetition !== "M-1グランプリ") {
@@ -560,12 +616,16 @@ $("finalCountInput").value = record.finalCount ?? "";
     (record.hosts?.length ? record.hosts : [""])
       .forEach(addHostRow);
 
-    $("judgeCountInput").value = (record.judges || []).length;
+const judgeCount = isSpecial2001(record.year)
+  ? 7
+  : (record.judges || []).length;
 
-    renderJudgeInputs(
-      (record.judges || []).length,
-      record.judges || []
-    );
+$("judgeCountInput").value = judgeCount;
+
+renderJudgeInputs(
+  judgeCount,
+  record.judges || []
+);
 
     currentLogoData = record.logoData || null;
 
@@ -605,6 +665,18 @@ if (!Number.isInteger(year) || !isValidCompetitionYear(year)) {
   return;
 }
 
+const judges = collectJudges();
+
+if (isSpecial2001(year)) {
+  if (
+    judges.length !== 7 ||
+    judges.some(name => !name)
+  ) {
+    showToast("2001年大会は特別審査員7人全員の名前を入力してください");
+    return;
+  }
+}
+
     const record = {
       id: $("editingYearId").value || uid(),
 
@@ -625,7 +697,9 @@ endTime: $("endTimeInput").value,
 
       hosts: collectHosts(),
 
-      judges: collectJudges(),
+judges: isSpecial2001(year)
+  ? judges
+  : collectJudges(),
 
       logoData: currentLogoData,
 
@@ -668,7 +742,7 @@ endTime: $("endTimeInput").value,
     $("stageInput").value = "1st Round";
     $("catchphraseInput").value = "";
 
-    renderPerformanceScores(year.judges || [], {});
+renderPerformanceScores(year.judges || [], {}, {});
     updateStageFields();
 
     openDialog("performanceDialog");
@@ -695,13 +769,19 @@ endTime: $("endTimeInput").value,
     $("formationYearInput").value = performance.formationYear ?? "";
     $("votesInput").value = performance.votes ?? "";
 
+$("entryNumberInput").value = performance.entryNumber ?? "";
+
+$("finalOrderInput").value =
+  performance.order === "後攻" ? "後攻" : "先攻";
+
     $("catchphraseInput").value = performance.catchphrase || "";
     $("routineInput").value = performance.routine || "";
 
-    renderPerformanceScores(
-      year.judges || [],
-      performance.scores || {}
-    );
+renderPerformanceScores(
+  year.judges || [],
+  performance.scores || {},
+  performance.generalScores || {}
+);
 
     updateStageFields(
       performance.votedJudges || []
@@ -710,134 +790,182 @@ endTime: $("endTimeInput").value,
     openDialog("performanceDialog");
   }
 
-  // ステージ別の入力欄切り替え
-  function updateStageFields(selectedJudges = null) {
-    const isFinal = $("stageInput").value === "最終決戦";
-
-    const yearId = $("performanceYearId").value;
-    const year = currentYearRecords.find(r => r.id === yearId);
-
-    $("votesField").classList.toggle("hidden", !isFinal);
-
-    $("performanceScoresBlock").classList.toggle("hidden", isFinal);
-
-    $("finalVotesByJudgeField").classList.toggle("hidden", !isFinal);
-
-    $("orderLabel").textContent = isFinal
-      ? "出番順（最終決戦）"
-      : "出番順（1st Round）";
-
-    $("orderInput").required = true;
-    $("votesInput").required = isFinal;
-
-    if (isFinal && year) {
-      const checked = selectedJudges !== null
-        ? selectedJudges
-        : [
-            ...$("finalVotesByJudge").querySelectorAll(
-              'input[type="checkbox"]:checked'
-            )
-          ].map(input => input.value);
-
-      renderFinalVoteInputs(
-        year.judges || [],
-        checked,
-        Number($("votesInput").value) || 0
-      );
-    }
-  }
-
-  // 最終決戦の投票先チェックボックス
-  function renderFinalVoteInputs(judges, selectedJudges, voteCount) {
-    const selected = new Set(selectedJudges);
-
-    $("finalVotesByJudge").innerHTML = judges
-      .map((name, index) => ({ name, index }))
-      .filter(j => j.name)
-      .map(j => `
-        <label class="score-row final-vote-row">
-          <span>${esc(j.name)}</span>
-          <input
-            type="checkbox"
-            value="${esc(j.name)}"
-            data-judge-index="${j.index}"
-            ${selected.has(j.name) ? "checked" : ""}
-          >
-        </label>
-      `)
-      .join("");
-
-    $("finalVotesByJudge").dataset.voteCount = voteCount;
-  }
-
-function updateStageFields() {
+// ステージ別の入力欄切り替え
+function updateStageFields(selectedJudges = null) {
   const isFinal = $("stageInput").value === "最終決戦";
 
+  const yearId = $("performanceYearId").value;
+  const year = currentYearRecords.find(r => r.id === yearId);
+
+  const is2001 = year && isSpecial2001(year.year);
+
   $("votesField").classList.toggle("hidden", !isFinal);
+
+  $("performanceScoresBlock").classList.toggle("hidden", isFinal);
+
+  $("finalVotesByJudgeField").classList.toggle("hidden", !isFinal);
+
+  $("formationYearField").classList.toggle("hidden", isFinal);
+  $("catchphraseField").classList.toggle("hidden", isFinal);
+
+  $("entryNumberField").classList.toggle("hidden", isFinal);
 
   $("orderLabel").textContent = isFinal
     ? "出番順（最終決戦）"
     : "出番順（1st Round）";
 
-  $("orderInput").required = true;
+  $("orderInput").classList.toggle(
+    "hidden",
+    isFinal && is2001
+  );
+
+  $("finalOrderInput").classList.toggle(
+    "hidden",
+    !(isFinal && is2001)
+  );
+
+  $("orderInput").required = !(isFinal && is2001);
+  $("finalOrderInput").required = isFinal && is2001;
 
   $("votesInput").required = isFinal;
+
+  if (isFinal && year) {
+    const checked = selectedJudges !== null
+      ? selectedJudges
+      : [
+          ...$("finalVotesByJudge").querySelectorAll(
+            'input[type="checkbox"]:checked'
+          )
+        ].map(input => input.value);
+
+    const votingJudges = year.judges || [];
+
+    renderFinalVoteInputs(
+      votingJudges,
+      checked,
+      Number($("votesInput").value) || 0
+    );
+  }
 }
 
-  // 審査員別の点数入力
+// 最終決戦の投票先チェックボックス
+function renderFinalVoteInputs(judges, selectedJudges, voteCount) {
+  const selected = new Set(selectedJudges);
 
-  function renderPerformanceScores(judges, scores) {
-    const active = judges
-      .map((name, i) => ({ name, i }))
-      .filter(j => j.name);
+  $("finalVotesByJudge").innerHTML = judges
+    .map((name, index) => ({ name, index }))
+    .filter(j => j.name)
+    .map(j => `
+      <label class="score-row final-vote-row">
+        <span>${esc(j.name)}</span>
 
-    $("performanceScores").innerHTML = active.length
-      ? active.map(j => `
-          <div class="score-row">
+        <input
+          type="checkbox"
+          value="${esc(j.name)}"
+          data-judge-index="${j.index}"
+          ${selected.has(j.name) ? "checked" : ""}
+        >
+      </label>
+    `)
+    .join("");
 
-            <label>${esc(j.name)}</label>
+  $("finalVotesByJudge").dataset.voteCount = voteCount;
+}
 
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="1"
-              data-judge-name="${esc(j.name)}"
-              value="${scores[j.name] ?? ""}"
-              placeholder="0〜100点"
-            >
+// 審査員別の点数入力
+function renderPerformanceScores(judges, scores, generalScores = {}) {
+  const is2001 = isSpecial2001(
+    Number($("performanceYearId").value
+      ? currentYearRecords.find(
+          r => r.id === $("performanceYearId").value
+        )?.year
+      : 0)
+  );
 
-          </div>
-        `).join("")
-      : `
-          <p class="hint">
-            先に大会データで審査員名を登録してください。
-          </p>
-        `;
+  const active = judges
+    .map((name, i) => ({ name, i }))
+    .filter(j => j.name);
 
-    updateScoreTotal();
+  $("performanceScores").innerHTML = active.length
+    ? active.map(j => `
+        <div class="score-row">
+          <label>${esc(j.name)}</label>
+
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            data-judge-name="${esc(j.name)}"
+            value="${scores[j.name] ?? ""}"
+            placeholder="0〜100点"
+          >
+        </div>
+      `).join("")
+    : `
+        <p class="hint">
+          先に大会データで審査員名を登録してください。
+        </p>
+      `;
+
+  $("generalPerformanceScores").innerHTML = is2001
+    ? GENERAL_JUDGES_2001.map(name => `
+        <div class="score-row">
+          <label>${name}</label>
+
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            data-general-judge="${name}"
+            value="${generalScores[name] ?? ""}"
+            placeholder="0〜100点"
+          >
+        </div>
+      `).join("")
+    : "";
+
+  updateScoreTotal();
+}
+
+// 合計点数の自動計算
+function updateScoreTotal() {
+  const specialInputs = [
+    ...$("performanceScores").querySelectorAll("input")
+  ];
+
+  const generalInputs = [
+    ...$("generalPerformanceScores").querySelectorAll("input")
+  ];
+
+  const specialTotal = specialInputs.reduce(
+    (sum, input) => sum + (
+      input.value === "" ? 0 : Number(input.value)
+    ),
+    0
+  );
+
+  const generalTotal = generalInputs.reduce(
+    (sum, input) => sum + (
+      input.value === "" ? 0 : Number(input.value)
+    ),
+    0
+  );
+
+  const is2001 = generalInputs.length > 0;
+
+  if (is2001) {
+    $("specialScoreTotal").textContent = `${specialTotal} / 700点`;
+    $("generalScoreTotal").textContent = `${generalTotal} / 300点`;
+    $("scoreTotal").textContent =
+      `${specialTotal + generalTotal} / 1000点`;
+  } else {
+    $("scoreTotal").textContent = `${specialTotal}点`;
   }
+}
 
-  // 合計点数の自動計算
-
-  function updateScoreTotal() {
-    const inputs = [
-      ...$("performanceScores").querySelectorAll("input")
-    ];
-
-    const total = inputs.reduce((sum, input) => {
-      return sum + (
-        input.value === ""
-          ? 0
-          : Number(input.value)
-      );
-    }, 0);
-
-    $("scoreTotal").textContent = `${total}点`;
-  }
-
-  // コンビデータ保存
-
+// コンビデータ保存
 async function handlePerformanceSubmit(event) {
   event.preventDefault();
 
@@ -848,6 +976,8 @@ async function handlePerformanceSubmit(event) {
 
   const editingId = $("editingPerformanceId").value;
   const stage = $("stageInput").value;
+  const is2001 = isSpecial2001(year.year);
+  const isFinal = stage === "最終決戦";
 
   const allRecords = await getPerformances(yearId);
 
@@ -855,53 +985,149 @@ async function handlePerformanceSubmit(event) {
     p.stage === stage && p.id !== editingId
   );
 
-  const limit = stage === "1st Round"
-    ? Number(year.finalistCount)
-    : Number(year.finalCount);
+  const limit = isFinal
+    ? Number(year.finalCount)
+    : Number(year.finalistCount);
 
   if (!limit || sameStageRecords.length >= limit) {
     showToast(
-      stage === "1st Round"
-        ? "決勝進出組数の上限に達しています"
-        : "最終決戦進出人数の上限に達しています"
+      isFinal
+        ? "最終決戦進出人数の上限に達しています"
+        : "決勝進出組数の上限に達しています"
     );
     return;
   }
 
-  const scores = {};
-  let invalid = false;
+  const teamName = $("teamNameInput").value.trim();
 
-  $("performanceScores").querySelectorAll("input").forEach(input => {
-    if (input.value === "") return;
+  if (!teamName) {
+    showToast("コンビ名を入力してください");
+    return;
+  }
 
-    const n = Number(input.value);
+  // 出番順
+  let order;
 
-    if (!Number.isInteger(n) || n < 0 || n > 100) {
-      invalid = true;
+  if (isFinal && is2001) {
+    order = $("finalOrderInput").value;
+
+    if (!["先攻", "後攻"].includes(order)) {
+      showToast("最終決戦の出番順を選択してください");
+      return;
+    }
+  } else {
+    order = Number($("orderInput").value);
+
+    if (!Number.isInteger(order) || order < 1) {
+      showToast("出番順を正しく入力してください");
+      return;
+    }
+  }
+
+  // 1st Roundのエントリーナンバー
+  let entryNumber = null;
+
+  if (!isFinal) {
+    const rawEntryNumber = $("entryNumberInput").value;
+    const maxEntry = Number(year.entryCount);
+
+    if (
+      rawEntryNumber === "" ||
+      !Number.isInteger(Number(rawEntryNumber)) ||
+      Number(rawEntryNumber) < 1
+    ) {
+      showToast("エントリーナンバーを正しく入力してください");
+      return;
     }
 
-    scores[input.dataset.judgeName] = n;
-  });
+    entryNumber = Number(rawEntryNumber);
+
+    if (maxEntry > 0 && entryNumber > maxEntry) {
+      showToast("エントリーナンバーが大会の総エントリー数を超えています");
+      return;
+    }
+
+    const duplicateEntry = allRecords.find(p =>
+      p.stage === "1st Round" &&
+      p.id !== editingId &&
+      Number(p.entryNumber) === entryNumber
+    );
+
+    if (duplicateEntry) {
+      showToast("このエントリーナンバーは既に使用されています");
+      return;
+    }
+  } else {
+    const firstRecord = allRecords.find(p =>
+      p.stage === "1st Round" &&
+      p.teamName.trim() === teamName
+    );
+
+    if (!firstRecord) {
+      showToast("同じコンビ名の1st Roundデータが見つかりません");
+      return;
+    }
+
+    entryNumber = firstRecord.entryNumber ?? null;
+  }
+
+  // 点数データ
+  const scores = {};
+  const generalScores = {};
+  let invalid = false;
+
+  if (!isFinal) {
+    $("performanceScores").querySelectorAll("input").forEach(input => {
+      if (input.value === "") return;
+
+      const n = Number(input.value);
+
+      if (!Number.isInteger(n) || n < 0 || n > 100) {
+        invalid = true;
+      }
+
+      scores[input.dataset.judgeName] = n;
+    });
+
+    if (is2001) {
+      $("generalPerformanceScores")
+        .querySelectorAll("input")
+        .forEach(input => {
+          if (input.value === "") return;
+
+          const n = Number(input.value);
+
+          if (!Number.isInteger(n) || n < 0 || n > 100) {
+            invalid = true;
+          }
+
+          generalScores[input.dataset.generalJudge] = n;
+        });
+    }
+  }
 
   if (invalid) {
     showToast("点数は0〜100の整数で入力してください");
     return;
   }
 
-  const formationYear = $("formationYearInput").value;
-  const teamName = $("teamNameInput").value.trim();
-  const order = Number($("orderInput").value);
+  const specialTotalScore = Object.values(scores).reduce(
+    (sum, n) => sum + Number(n),
+    0
+  );
 
-  if (!teamName || !Number.isInteger(order) || order < 1) {
-    showToast("コンビ名と出番順を正しく入力してください");
-    return;
-  }
+  const generalTotalScore = Object.values(generalScores).reduce(
+    (sum, n) => sum + Number(n),
+    0
+  );
 
+  const totalScore = specialTotalScore + generalTotalScore;
+
+  // 最終決戦の投票データ
   const votes = $("votesInput").value;
-
   let votedJudges = [];
 
-  if (stage === "最終決戦") {
+  if (isFinal) {
     if (
       votes === "" ||
       !Number.isInteger(Number(votes)) ||
@@ -934,44 +1160,74 @@ async function handlePerformanceSubmit(event) {
       showToast("同じ審査員を複数のコンビに割り当てることはできません");
       return;
     }
+
+    if (is2001 && votedJudges.some(name =>
+      GENERAL_JUDGES_2001.includes(name)
+    )) {
+      showToast("2001年の一般審査員には投票権がありません");
+      return;
+    }
   }
 
-  const totalScore = Object.values(scores).reduce(
-    (sum, n) => sum + Number(n),
-    0
-  );
-
-  const judgeCount = (year.judges || []).filter(Boolean).length;
-
-  const averageScore = judgeCount
-    ? Number((totalScore / judgeCount).toFixed(10))
-    : null;
+  // 結成年
+  const formationYear = isFinal
+    ? ""
+    : $("formationYearInput").value;
 
   const formation = formationYear === ""
     ? ""
     : Number(formationYear);
+
+  if (
+    formation !== "" &&
+    formation > Number(year.year)
+  ) {
+    showToast("結成年は開催年より後にできません");
+    return;
+  }
+
+  // 保存データ
+  const judgeCount = (year.judges || []).filter(Boolean).length;
+
+  const averageScore = judgeCount
+    ? Number((specialTotalScore / judgeCount).toFixed(10))
+    : null;
 
   const record = {
     id: editingId || uid(),
     yearId,
     stage,
     teamName,
+
     repechage: $("repechageInput").checked,
+
     order,
 
-    formationYear: formation,
+    entryNumber,
+
+    formationYear: isFinal ? "" : formation,
 
     yearsSinceFormation: formation === ""
       ? null
       : Number(year.year) - formation,
 
-    scores,
+    scores: isFinal ? {} : scores,
 
-    totalScore: stage === "1st Round" ? totalScore : 0,
+    generalScores: isFinal ? {} : generalScores,
 
-    judgeCount: stage === "1st Round" ? judgeCount : 0,
+    specialTotalScore: is2001 && !isFinal
+      ? specialTotalScore
+      : null,
 
-    averageScore,
+    generalTotalScore: is2001 && !isFinal
+      ? generalTotalScore
+      : null,
+
+    totalScore: isFinal ? 0 : totalScore,
+
+    judgeCount: isFinal ? 0 : judgeCount,
+
+    averageScore: isFinal ? null : averageScore,
 
     averageScoreX5: averageScore === null
       ? null
@@ -985,22 +1241,16 @@ async function handlePerformanceSubmit(event) {
       ? null
       : Number((averageScore * 9).toFixed(10)),
 
-    votes: stage === "最終決戦" ? Number(votes) : null,
+    votes: isFinal ? Number(votes) : null,
 
     votedJudges,
 
-    catchphrase: $("catchphraseInput").value.trim(),
+    catchphrase: isFinal
+      ? ""
+      : $("catchphraseInput").value.trim(),
 
     routine: $("routineInput").value.trim()
   };
-
-  if (
-    record.formationYear !== "" &&
-    record.yearsSinceFormation < 0
-  ) {
-    showToast("結成年は開催年より後にできません");
-    return;
-  }
 
   await savePerformance(record);
 
