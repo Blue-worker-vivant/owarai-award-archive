@@ -1911,10 +1911,15 @@ async function renderPerformanceManager(card, records) {
 
   // 点数変更時に合計を更新
 
-  $("performanceScores").addEventListener(
-    "input",
-    updateScoreTotal
-  );
+$("performanceScores").addEventListener(
+  "input",
+  updateScoreTotal
+);
+
+$("generalPerformanceScores").addEventListener(
+  "input",
+  updateScoreTotal
+);
 
   // ダイアログを閉じる
 
