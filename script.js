@@ -1540,9 +1540,19 @@ async function renderPerformanceManager(card, records) {
     let displayRows = [...ranked];
 
     if (activeSortKey && sortCycle !== 0) {
-      const descending = sortCycle === 1
-        ? ["firstScore", "votes"].includes(activeSortKey)
-        : !["firstScore", "votes"].includes(activeSortKey);
+const descending = sortCycle === 1
+  ? [
+      "firstScore",
+      "specialScore",
+      "generalScore",
+      "votes"
+    ].includes(activeSortKey)
+  : ![
+      "firstScore",
+      "specialScore",
+      "generalScore",
+      "votes"
+    ].includes(activeSortKey);
 
       displayRows.sort((a, b) => {
         const av = a[activeSortKey];
@@ -1551,7 +1561,23 @@ async function renderPerformanceManager(card, records) {
         if (av === "" || av == null) return 1;
         if (bv === "" || bv == null) return -1;
 
-        const result = Number(av) - Number(bv);
+let result;
+
+if (
+  activeSortKey === "finalOrder" &&
+  typeof av === "string" &&
+  typeof bv === "string"
+) {
+  const orderRank = {
+    "先攻": 1,
+    "後攻": 2
+  };
+
+  result = (orderRank[av] || 999) -
+    (orderRank[bv] || 999);
+} else {
+  result = Number(av) - Number(bv);
+}
 
         if (result === 0) {
           return originalRanks.get(a.firstRecord.id) -
@@ -1571,7 +1597,7 @@ async function renderPerformanceManager(card, records) {
           return `
             <tr>
               <td class="rank-cell">${i + 1}位</td>
-              <td colspan="6"></td>
+<td colspan="${isSpecial2001(year.year) ? 8 : 6}"></td>
             </tr>
           `;
         }
@@ -1593,13 +1619,27 @@ async function renderPerformanceManager(card, records) {
 
             <td>${esc(p.firstOrder)}</td>
 
-            <td>
-              ${p.firstScore.toLocaleString("ja-JP")}点
-            </td>
+<td>
+  ${p.firstScore.toLocaleString("ja-JP")}点
+</td>
 
-            <td>
-              ${p.finalRecord ? esc(p.finalOrder) : ""}
-            </td>
+${
+  isSpecial2001(year.year)
+    ? `
+      <td>
+        ${p.specialScore.toLocaleString("ja-JP")}点
+      </td>
+
+      <td>
+        ${p.generalScore.toLocaleString("ja-JP")}点
+      </td>
+    `
+    : ""
+}
+
+<td>
+  ${p.finalRecord ? esc(p.finalOrder) : ""}
+</td>
 
             <td>
               ${p.finalRecord ? `${esc(p.votes)}票` : ""}
@@ -1627,43 +1667,63 @@ async function renderPerformanceManager(card, records) {
 
       <table class="ranking-table">
 
-        <thead>
+<thead>
+  <tr>
+    <th rowspan="2">順位</th>
+    <th rowspan="2">コンビ名</th>
+    <th rowspan="2">決勝戦進出歴</th>
 
-          <tr>
-            <th rowspan="2">順位</th>
-            <th rowspan="2">コンビ名</th>
-            <th rowspan="2">決勝戦進出歴</th>
-            <th colspan="2">1st Round</th>
-            <th colspan="2">最終決戦</th>
-          </tr>
+    <th colspan="${isSpecial2001(year.year) ? 4 : 2}">
+      1st Round
+    </th>
 
-          <tr>
-            <th>
-              <button class="sort-button" data-sort-key="firstOrder">
-                出番順 ↕
-              </button>
-            </th>
+    <th colspan="2">最終決戦</th>
+  </tr>
 
-            <th>
-              <button class="sort-button" data-sort-key="firstScore">
-                合計点数 ↕
-              </button>
-            </th>
+  <tr>
+    <th>
+      <button class="sort-button" data-sort-key="firstOrder">
+        出番順 ↕
+      </button>
+    </th>
 
-            <th>
-              <button class="sort-button" data-sort-key="finalOrder">
-                出番順 ↕
-              </button>
-            </th>
+    <th>
+      <button class="sort-button" data-sort-key="firstScore">
+        合計点数 ↕
+      </button>
+    </th>
 
-            <th>
-              <button class="sort-button" data-sort-key="votes">
-                票数 ↕
-              </button>
-            </th>
-          </tr>
+    ${
+      isSpecial2001(year.year)
+        ? `
+          <th>
+            <button class="sort-button" data-sort-key="specialScore">
+              特別審査員合計点数 ↕
+            </button>
+          </th>
 
-        </thead>
+          <th>
+            <button class="sort-button" data-sort-key="generalScore">
+              一般審査員合計点数 ↕
+            </button>
+          </th>
+        `
+        : ""
+    }
+
+    <th>
+      <button class="sort-button" data-sort-key="finalOrder">
+        出番順 ↕
+      </button>
+    </th>
+
+    <th>
+      <button class="sort-button" data-sort-key="votes">
+        票数 ↕
+      </button>
+    </th>
+  </tr>
+</thead>
 
         <tbody></tbody>
 
